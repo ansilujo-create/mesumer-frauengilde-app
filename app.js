@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // These are public client-side settings. Never put a service-role or secret key here.
+const inviteLinkDetected = new URLSearchParams(location.hash.slice(1)).get("type") === "invite";
+const recoveryLinkDetected = new URLSearchParams(location.hash.slice(1)).get("type") === "recovery";
 const SUPABASE_URL = "https://bhfwgrmnvmvhsmwgtqkh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_02TTikPLC5ZfvFrImX3Uow_zpH-9piy";
 const configured = SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
@@ -58,7 +60,34 @@ function errorCard(msg){return `<div class="empty-state">Inhalte konnten nicht g
 $("admin-open").addEventListener("click", async()=>{dialog.showModal(); if(supabase){const {data:{session}}=await supabase.auth.getSession(); if(session) showAdmin(session.user);}});
 dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
 function showAdmin(user){$("login-panel").classList.add("hidden");$("admin-panel").classList.remove("hidden");$("admin-email").textContent=user.email||"Angemeldet";}
-function showLogin(){$("admin-panel").classList.add("hidden");$("login-panel").classList.remove("hidden");}
+function showLogin(){$("admin-panel").classList.add("hidden");$("login-panel").classList.remove("hidden");$("invite-panel").classList.add("hidden");}
+function showInvitePanel(){
+  $("login-panel").classList.add("hidden");
+  $("admin-panel").classList.add("hidden");
+  $("invite-panel").classList.remove("hidden");
+  if (!dialog.open) dialog.showModal();
+}
+async function checkInviteSession(){
+  if (!supabase || (!inviteLinkDetected && !recoveryLinkDetected)) return;
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) showInvitePanel();
+  else setMessage("invite-message", "Der Einladungslink ist ungültig oder abgelaufen. Bitte lass eine neue Einladung versenden.", true);
+}
+$("invite-activate-button").addEventListener("click", async()=>{
+  const password = $("invite-password").value;
+  const confirm = $("invite-password-confirm").value;
+  if (password.length < 8) { setMessage("invite-message", "Bitte wähle ein Passwort mit mindestens 8 Zeichen.", true); return; }
+  if (password !== confirm) { setMessage("invite-message", "Die beiden Passwörter stimmen nicht überein.", true); return; }
+  const { data, error } = await supabase.auth.updateUser({ password });
+  if (error) { setMessage("invite-message", error.message, true); return; }
+  const user = data.user;
+  const { data: admin, error: adminError } = await supabase.from("admins").select("role").eq("user_id", user.id).maybeSingle();
+  if (adminError || !admin) { setMessage("invite-message", "Das Passwort wurde gespeichert, aber für dieses Konto fehlt noch die Admin-Freigabe. Bitte wende dich an den Hauptadmin.", true); return; }
+  $("invite-panel").classList.add("hidden");
+  showAdmin(user);
+  setMessage("admin-message", `Zugang aktiviert. Angemeldet als ${admin.role}.`);
+  history.replaceState(null, "", location.pathname + location.search);
+});
 $("login-button").addEventListener("click",async()=>{
   if(!supabase){setMessage("login-message","Bitte trage zuerst deinen Publishable Key in app.js ein.",true);return;}
   const email=$("login-email").value.trim(),password=$("login-password").value;
@@ -115,3 +144,11 @@ if (["start", "termine", "news", "galerie"].includes(initialPage)) showPage(init
 
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 loadPublicContent();
+checkInviteSession();
+if (supabase) {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && (inviteLinkDetected || recoveryLinkDetected)) {
+      showInvitePanel();
+    }
+  });
+}

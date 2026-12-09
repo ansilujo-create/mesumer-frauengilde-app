@@ -75,6 +75,15 @@
 
   <dialog id="admin-dialog" class="modal">
     <form method="dialog" class="modal-head"><div><p class="eyebrow gold">Geschützter Bereich</p><h2>Vorstands-Login</h2></div><button class="icon-button" aria-label="Schließen">×</button></form>
+    <div id="invite-panel" class="modal-body hidden">
+      <p class="eyebrow gold">Willkommen im Vorstand</p>
+      <h3>Zugang aktivieren</h3>
+      <p class="hint">Lege jetzt dein persönliches Passwort für den Vorstandsbereich fest.</p>
+      <label>Neues Passwort<input id="invite-password" type="password" autocomplete="new-password" minlength="8" required placeholder="Mindestens 8 Zeichen"></label>
+      <label>Passwort wiederholen<input id="invite-password-confirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Passwort erneut eingeben"></label>
+      <button class="button button-gold full" id="invite-activate-button" type="button">Zugang aktivieren</button>
+      <p id="invite-message" class="message" role="status"></p>
+    </div>
     <div id="login-panel" class="modal-body">
       <label>E-Mail-Adresse<input id="login-email" type="email" autocomplete="username" required placeholder="vorstand@…"></label>
       <label>Passwort<input id="login-password" type="password" autocomplete="current-password" required placeholder="Dein Passwort"></label>
