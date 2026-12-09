@@ -65,7 +65,7 @@ function errorCard(msg){return `<div class="empty-state">Inhalte konnten nicht g
 
 $("admin-open").addEventListener("click", async()=>{dialog.showModal(); if(supabase){const {data:{session}}=await supabase.auth.getSession(); if(session) showAdmin(session.user);}});
 dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
-function showAdmin(user){$("login-panel").classList.add("hidden");$("admin-panel").classList.remove("hidden");$("admin-email").textContent=user.email||"Angemeldet";}
+function showAdmin(user){$("login-panel").classList.add("hidden");$("admin-panel").classList.remove("hidden");$("admin-email").textContent=user.email||"Angemeldet";loadAdminManager();}
 function showLogin(){$("admin-panel").classList.add("hidden");$("login-panel").classList.remove("hidden");$("invite-panel").classList.add("hidden");}
 function showInvitePanel(){
   $("login-panel").classList.add("hidden");
@@ -113,6 +113,85 @@ document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===tab));
   document.querySelectorAll(".admin-form").forEach(f=>f.classList.toggle("hidden",f.id!==tab.dataset.tab));
 }));
+async function loadAdminManager(){
+  if (!supabase) return;
+  const [events, news, gallery] = await Promise.all([
+    supabase.from("events").select("*").order("starts_at",{ascending:false}),
+    supabase.from("news").select("*").order("created_at",{ascending:false}),
+    supabase.from("gallery").select("*").order("created_at",{ascending:false})
+  ]);
+  renderManageList("manage-events", events, "event");
+  renderManageList("manage-news", news, "news");
+  renderManageList("manage-gallery", gallery, "gallery");
+}
+function renderManageList(hostId, result, kind){
+  const host=$(hostId);
+  if(result.error){host.innerHTML=`<p class="message">${esc(result.error.message)}</p>`;return;}
+  if(!result.data?.length){host.innerHTML='<p class="hint">Noch keine Einträge vorhanden.</p>';return;}
+  host.innerHTML=result.data.map(item=>{
+    const title= item.title || "Ohne Titel";
+    const meta=kind==="event" ? dateText(item.starts_at) : (item.published ? "Veröffentlicht" : "Entwurf");
+    const image=kind==="gallery" ? `<img src="${esc(supabase.storage.from("galerie").getPublicUrl(item.image_path).data.publicUrl)}" alt="">` : "";
+    return `<article class="manage-item">${image}<div class="manage-item-main"><strong>${esc(title)}</strong><small>${esc(meta)}</small><div class="manage-actions"><button type="button" class="text-button" data-manage-edit="${kind}" data-id="${esc(item.id)}">Bearbeiten</button><button type="button" class="text-button danger" data-manage-delete="${kind}" data-id="${esc(item.id)}">Löschen</button></div></div></article>`;
+  }).join("");
+}
+async function editManagedItem(kind,id){
+  const table=kind==="event"?"events":kind==="news"?"news":"gallery";
+  const {data:item,error}=await supabase.from(table).select("*").eq("id",id).single();
+  if(error||!item){setMessage("admin-message",error?.message||"Eintrag nicht gefunden.",true);return;}
+  const title=prompt("Titel:",item.title||"");
+  if(title===null)return;
+  const updates={title:title.trim()};
+  if(kind==="event"){
+    const location=prompt("Ort:",item.location||"");
+    if(location===null)return;
+    const when=prompt("Beginn (Format: JJJJ-MM-TTTHH:MM):",new Date(item.starts_at).toISOString().slice(0,16));
+    if(when===null)return;
+    if(!when.trim() || Number.isNaN(new Date(when).getTime())){setMessage("admin-message","Bitte ein gültiges Datum eingeben.",true);return;}
+    const description=prompt("Beschreibung:",item.description||"");
+    if(description===null)return;
+    const published=prompt("Veröffentlichen? Ja oder Nein:",item.published?"Ja":"Nein");
+    if(published===null)return;
+    Object.assign(updates,{location:location.trim()||null,starts_at:new Date(when).toISOString(),description:description.trim()||null,published:/^(j|ja|y|yes)$/i.test(published.trim())});
+  }else if(kind==="news"){
+    const content=prompt("Text:",item.content||"");
+    if(content===null)return;
+    const published=prompt("Veröffentlichen? Ja oder Nein:",item.published?"Ja":"Nein");
+    if(published===null)return;
+    Object.assign(updates,{content,published:/^(j|ja|y|yes)$/i.test(published.trim())});
+  }else{
+    const description=prompt("Beschreibung:",item.description||"");
+    if(description===null)return;
+    const published=prompt("Veröffentlichen? Ja oder Nein:",item.published?"Ja":"Nein");
+    if(published===null)return;
+    Object.assign(updates,{description:description.trim()||null,published:/^(j|ja|y|yes)$/i.test(published.trim())});
+  }
+  const {error:updateError}=await supabase.from(table).update(updates).eq("id",id);
+  if(updateError){setMessage("admin-message",updateError.message,true);return;}
+  setMessage("admin-message","Änderungen gespeichert.");
+  await Promise.all([loadAdminManager(),loadPublicContent()]);
+}
+async function deleteManagedItem(kind,id){
+  const table=kind==="event"?"events":kind==="news"?"news":"gallery";
+  if(!confirm("Diesen Eintrag wirklich dauerhaft löschen?"))return;
+  if(kind==="gallery"){
+    const {data:item,error:readError}=await supabase.from("gallery").select("image_path").eq("id",id).single();
+    if(readError){setMessage("admin-message",readError.message,true);return;}
+    const {error:storageError}=await supabase.storage.from("galerie").remove([item.image_path]);
+    if(storageError){setMessage("admin-message",storageError.message,true);return;}
+  }
+  const {error}=await supabase.from(table).delete().eq("id",id);
+  if(error){setMessage("admin-message",error.message,true);return;}
+  setMessage("admin-message","Eintrag gelöscht.");
+  await Promise.all([loadAdminManager(),loadPublicContent()]);
+}
+document.getElementById("admin-panel").addEventListener("click",event=>{
+  const edit=event.target.closest("[data-manage-edit]");
+  const del=event.target.closest("[data-manage-delete]");
+  if(edit) editManagedItem(edit.dataset.manageEdit,edit.dataset.id);
+  if(del) deleteManagedItem(del.dataset.manageDelete,del.dataset.id);
+});
+
 $("event-form").addEventListener("submit",async e=>{
   e.preventDefault();const f=e.currentTarget,fd=new FormData(f);
   const payload={title:fd.get("title"),location:fd.get("location")||null,starts_at:new Date(fd.get("starts_at")).toISOString(),description:fd.get("description")||null,published:fd.get("published")==="on"};

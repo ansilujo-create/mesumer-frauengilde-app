@@ -93,7 +93,7 @@
     </div>
     <div id="admin-panel" class="modal-body hidden">
       <div class="admin-top"><span id="admin-email"></span><button class="text-button" id="logout-button">Abmelden</button></div>
-      <div class="admin-tabs"><button class="tab active" data-tab="event-form">Termin</button><button class="tab" data-tab="news-form">News</button><button class="tab" data-tab="photo-form">Foto</button></div>
+      <div class="admin-tabs"><button class="tab active" data-tab="event-form">Termin</button><button class="tab" data-tab="news-form">News</button><button class="tab" data-tab="photo-form">Foto</button><button class="tab" data-tab="content-manage">Verwalten</button></div>
       <form id="event-form" class="admin-form">
         <h3>Termin veröffentlichen</h3>
         <label>Titel<input name="title" required maxlength="120"></label>
@@ -118,6 +118,13 @@
         <label class="check"><input name="published" type="checkbox" checked> Sofort veröffentlichen</label>
         <button class="button button-gold full">Foto hochladen</button>
       </form>
+      <section id="content-manage" class="admin-form hidden">
+        <h3>Inhalte verwalten</h3>
+        <p class="hint">Termine, Neuigkeiten und Galeriebilder bearbeiten oder löschen.</p>
+        <div class="manage-group"><h4>Termine</h4><div id="manage-events" class="manage-list">Wird geladen …</div></div>
+        <div class="manage-group"><h4>News</h4><div id="manage-news" class="manage-list">Wird geladen …</div></div>
+        <div class="manage-group"><h4>Galeriebilder</h4><div id="manage-gallery" class="manage-list">Wird geladen …</div></div>
+      </section>
       <p id="admin-message" class="message" role="status"></p>
     </div>
   </dialog>
