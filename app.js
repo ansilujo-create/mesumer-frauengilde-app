@@ -1,8 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // These are public client-side settings. Never put a service-role or secret key here.
-const inviteLinkDetected = new URLSearchParams(location.hash.slice(1)).get("type") === "invite";
-const recoveryLinkDetected = new URLSearchParams(location.hash.slice(1)).get("type") === "recovery";
+// Supabase can return an invite as an implicit hash token or as a PKCE ?code= callback.
+const authHashParams = new URLSearchParams(location.hash.slice(1));
+const authQueryParams = new URLSearchParams(location.search);
+const inviteLinkDetected =
+  authHashParams.get("type") === "invite" ||
+  authHashParams.has("access_token") ||
+  authQueryParams.has("code");
+const recoveryLinkDetected = authHashParams.get("type") === "recovery";
 const SUPABASE_URL = "https://bhfwgrmnvmvhsmwgtqkh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_02TTikPLC5ZfvFrImX3Uow_zpH-9piy";
 const configured = SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
@@ -69,9 +75,14 @@ function showInvitePanel(){
 }
 async function checkInviteSession(){
   if (!supabase || (!inviteLinkDetected && !recoveryLinkDetected)) return;
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) showInvitePanel();
-  else setMessage("invite-message", "Der Einladungslink ist ungültig oder abgelaufen. Bitte lass eine neue Einladung versenden.", true);
+  // getSession waits for Supabase's URL callback processing (including PKCE code exchange).
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (session) {
+    showInvitePanel();
+  } else if (error || inviteLinkDetected || recoveryLinkDetected) {
+    setMessage("invite-message", "Der Einladungslink konnte nicht bestätigt werden oder ist abgelaufen. Bitte lass im Supabase-Dashboard eine neue Einladung senden und öffne den neuen Link nur einmal.", true);
+    showInvitePanel();
+  }
 }
 $("invite-activate-button").addEventListener("click", async()=>{
   const password = $("invite-password").value;
@@ -147,7 +158,7 @@ loadPublicContent();
 checkInviteSession();
 if (supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
-    if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && (inviteLinkDetected || recoveryLinkDetected)) {
+    if ((event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "PASSWORD_RECOVERY") && session && (inviteLinkDetected || recoveryLinkDetected)) {
       showInvitePanel();
     }
   });
