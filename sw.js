@@ -1,1 +1,14 @@
-const CACHE="mesumer-frauengilde-v6";const CORE=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./assets/logo.webp"];self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE))));self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==location.origin)return;e.respondWith(caches.match(e.request).then(cached=>cached||fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return r}).catch(()=>cached)));});
+const CACHE="mesumer-frauengilde-v7";
+const CORE=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./assets/logo.webp"];
+self.addEventListener("install", event => event.waitUntil((async()=>{const cache=await caches.open(CACHE); await cache.addAll(CORE); await self.skipWaiting();})()));
+self.addEventListener("activate", event => event.waitUntil((async()=>{const keys=await caches.keys(); await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))); await self.clients.claim();})()));
+self.addEventListener("fetch", event => {
+  if(event.request.method!=="GET") return;
+  const url=new URL(event.request.url);
+  if(url.origin!==location.origin) return;
+  if(event.request.mode==="navigate" || /\.(?:js|css)$/.test(url.pathname)){
+    event.respondWith(fetch(event.request).then(response=>{const copy=response.clone(); caches.open(CACHE).then(cache=>cache.put(event.request,copy)); return response;}).catch(()=>caches.match(event.request)));
+  } else {
+    event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request)));
+  }
+});
