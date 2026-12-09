@@ -21,41 +21,48 @@
     </header>
 
     <main>
-      <section class="hero" id="start">
-        <p class="eyebrow gold">Gemeinsam · Traditionell · Verbunden</p>
-        <h1>Schön, dass du da bist.</h1>
-        <p>Hier findest du aktuelle Termine, Neuigkeiten und Erinnerungen aus dem Vereinsleben.</p>
-        <a class="button button-gold" href="#termine">Termine entdecken</a>
+      <section class="page-view active" id="page-start" data-page="start">
+        <section class="hero" id="start">
+          <p class="eyebrow gold">Gemeinsam · Traditionell · Verbunden</p>
+          <h1>Schön, dass du da bist.</h1>
+          <p>Hier findest du aktuelle Termine, Neuigkeiten und Erinnerungen aus dem Vereinsleben.</p>
+          <button class="button button-gold" type="button" data-go-page="termine">Termine entdecken</button>
+        </section>
+        <section class="join-card" id="kontakt">
+          <p class="eyebrow gold">Dabei sein</p><h2>Du möchtest Mitglied werden?</h2>
+          <p>Wir freuen uns über neue Gesichter und gemeinschaftliches Engagement.</p>
+          <a class="button button-outline" href="mailto:kontakt@mesumer-frauengilde.de?subject=Mitgliedschaft%20Mesumer%20Frauengilde">Kontakt aufnehmen</a>
+          <small>Bitte die Kontaktadresse vor Veröffentlichung mit der Gilde abstimmen.</small>
+        </section>
       </section>
 
-      <section class="section" id="termine">
-        <div class="section-heading"><div><p class="eyebrow">Auf einen Blick</p><h2>Nächste Termine</h2></div><span class="section-mark">01</span></div>
-        <div id="events-list" class="stack"><div class="empty-state">Termine werden geladen …</div></div>
+      <section class="page-view hidden" id="page-termine" data-page="termine">
+        <section class="section page-section">
+          <div class="section-heading"><div><p class="eyebrow">Auf einen Blick</p><h2>Termine</h2></div><span class="section-mark">01</span></div>
+          <div id="events-list" class="stack"><div class="empty-state">Termine werden geladen …</div></div>
+        </section>
       </section>
 
-      <section class="section" id="news">
-        <div class="section-heading"><div><p class="eyebrow">Aus dem Verein</p><h2>Neuigkeiten</h2></div><span class="section-mark">02</span></div>
-        <div id="news-list" class="stack"><div class="empty-state">Neuigkeiten werden geladen …</div></div>
+      <section class="page-view hidden" id="page-news" data-page="news">
+        <section class="section page-section">
+          <div class="section-heading"><div><p class="eyebrow">Aus dem Verein</p><h2>Neuigkeiten</h2></div><span class="section-mark">02</span></div>
+          <div id="news-list" class="stack"><div class="empty-state">Neuigkeiten werden geladen …</div></div>
+        </section>
       </section>
 
-      <section class="section" id="galerie">
-        <div class="section-heading"><div><p class="eyebrow">Gemeinsame Erinnerungen</p><h2>Galerie</h2></div><span class="section-mark">03</span></div>
-        <div id="gallery-list" class="gallery-grid"><div class="empty-state">Bilder werden geladen …</div></div>
-      </section>
-
-      <section class="join-card" id="kontakt">
-        <p class="eyebrow gold">Dabei sein</p><h2>Du möchtest Mitglied werden?</h2>
-        <p>Wir freuen uns über neue Gesichter und gemeinschaftliches Engagement.</p>
-        <a class="button button-outline" href="mailto:kontakt@mesumer-frauengilde.de?subject=Mitgliedschaft%20Mesumer%20Frauengilde">Kontakt aufnehmen</a>
-        <small>Bitte die Kontaktadresse vor Veröffentlichung mit der Gilde abstimmen.</small>
+      <section class="page-view hidden" id="page-galerie" data-page="galerie">
+        <section class="section page-section">
+          <div class="section-heading"><div><p class="eyebrow">Gemeinsame Erinnerungen</p><h2>Galerie</h2></div><span class="section-mark">03</span></div>
+          <div id="gallery-list" class="gallery-grid"><div class="empty-state">Bilder werden geladen …</div></div>
+        </section>
       </section>
     </main>
 
     <nav class="bottom-nav" aria-label="Hauptnavigation">
-      <a href="#start" class="nav-link active">⌂<span>Start</span></a>
-      <a href="#termine" class="nav-link">▦<span>Termine</span></a>
-      <a href="#news" class="nav-link">▤<span>News</span></a>
-      <a href="#galerie" class="nav-link">▧<span>Galerie</span></a>
+      <a href="#start" data-page="start" class="nav-link active">⌂<span>Start</span></a>
+      <a href="#termine" data-page="termine" class="nav-link">▦<span>Termine</span></a>
+      <a href="#news" data-page="news" class="nav-link">▤<span>News</span></a>
+      <a href="#galerie" data-page="galerie" class="nav-link">▧<span>Galerie</span></a>
     </nav>
   </div>
 

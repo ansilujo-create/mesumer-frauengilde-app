@@ -68,18 +68,23 @@ $("photo-form").addEventListener("submit",async e=>{
   if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Foto hochgeladen.");loadPublicContent();
 });
 
-// Mobile main navigation: scroll to each section and keep the selected item highlighted.
+// App-style navigation: each bottom item opens its own full page view.
+function showPage(pageName) {
+  const page = document.querySelector(`.page-view[data-page="${pageName}"]`);
+  if (!page) return;
+  document.querySelectorAll(".page-view").forEach(view => view.classList.toggle("hidden", view !== page));
+  document.querySelectorAll(".bottom-nav .nav-link").forEach(link => link.classList.toggle("active", link.dataset.page === pageName));
+  history.replaceState(null, "", `#${pageName}`);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 document.querySelectorAll(".bottom-nav .nav-link").forEach(link => {
-  link.addEventListener("click", event => {
-    event.preventDefault();
-    const targetId = link.getAttribute("href")?.slice(1);
-    const target = targetId === "start" ? document.querySelector(".hero") : document.getElementById(targetId);
-    if (!target) return;
-    document.querySelectorAll(".bottom-nav .nav-link").forEach(item => item.classList.toggle("active", item === link));
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
-    history.replaceState(null, "", `#${targetId}`);
-  });
+  link.addEventListener("click", event => { event.preventDefault(); showPage(link.dataset.page); });
 });
+document.querySelectorAll("[data-go-page]").forEach(button => {
+  button.addEventListener("click", () => showPage(button.dataset.goPage));
+});
+const initialPage = location.hash.slice(1);
+if (["start", "termine", "news", "galerie"].includes(initialPage)) showPage(initialPage);
 
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 loadPublicContent();
