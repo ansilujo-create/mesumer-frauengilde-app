@@ -12,6 +12,32 @@ const setMessage = (id, message, error=false) => { const el=$(id); el.textConten
 const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateText = value => new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
 
+let countdownTimer = null;
+function renderNextEvent(event){
+  const host = $("next-event-content");
+  if (countdownTimer) clearInterval(countdownTimer);
+  if (!event) {
+    host.innerHTML = '<h2>Kein Termin geplant</h2><p class="next-event-empty">Aktuell ist noch kein nächster Termin veröffentlicht.</p>';
+    return;
+  }
+  const start = new Date(event.starts_at);
+  const dateLabel = new Intl.DateTimeFormat("de-DE", { weekday:"long", day:"numeric", month:"long", year:"numeric", hour:"2-digit", minute:"2-digit" }).format(start);
+  host.innerHTML = `<h2>${esc(event.title)}</h2><p class="next-event-date">◷ ${esc(dateLabel)} Uhr</p>${event.location?`<p class="next-event-location">⌖ ${esc(event.location)}</p>`:""}${event.description?`<p class="next-event-description">${esc(event.description)}</p>`:""}<div class="countdown" aria-label="Countdown bis zum nächsten Termin"><div class="countdown-unit"><span class="countdown-value" id="countdown-days">—</span><span class="countdown-label">Tage</span></div><div class="countdown-unit"><span class="countdown-value" id="countdown-hours">—</span><span class="countdown-label">Stunden</span></div><div class="countdown-unit"><span class="countdown-value" id="countdown-minutes">—</span><span class="countdown-label">Minuten</span></div></div>`;
+  const update = () => {
+    const diff = Math.max(0, start.getTime() - Date.now());
+    const totalMinutes = Math.floor(diff / 60000);
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+    $("countdown-days").textContent = String(days);
+    $("countdown-hours").textContent = String(hours).padStart(2,"0");
+    $("countdown-minutes").textContent = String(minutes).padStart(2,"0");
+    if (diff === 0) { clearInterval(countdownTimer); host.querySelector(".countdown").insertAdjacentHTML("afterend", '<p class="next-event-empty">Der Termin hat begonnen.</p>'); }
+  };
+  update();
+  countdownTimer = setInterval(update, 60000);
+}
+
 async function loadPublicContent(){
   if(!supabase){
     ["events-list","news-list","gallery-list"].forEach(id=>$(id).innerHTML='<div class="empty-state">Bitte zuerst den Publishable Key in app.js eintragen.</div>');
@@ -22,6 +48,7 @@ async function loadPublicContent(){
     supabase.from("news").select("*").eq("published",true).order("created_at",{ascending:false}).limit(6),
     supabase.from("gallery").select("*").eq("published",true).order("created_at",{ascending:false}).limit(12)
   ]);
+  renderNextEvent(!events.error && events.data?.length ? events.data[0] : null);
   $("events-list").innerHTML=events.error?errorCard(events.error.message):(events.data.length?events.data.map(e=>`<article class="content-card"><span class="date-chip">${esc(dateText(e.starts_at))}</span><h3>${esc(e.title)}</h3>${e.location?`<p>⌖ ${esc(e.location)}</p>`:""}${e.description?`<p>${esc(e.description)}</p>`:""}</article>`).join(""):'<div class="empty-state">Aktuell sind keine Termine eingetragen.</div>');
   $("news-list").innerHTML=news.error?errorCard(news.error.message):(news.data.length?news.data.map(n=>`<article class="content-card"><h3>${esc(n.title)}</h3><p>${esc(n.content||"")}</p><p>${esc(new Date(n.created_at).toLocaleDateString("de-DE"))}</p></article>`).join(""):'<div class="empty-state">Noch keine Neuigkeiten veröffentlicht.</div>');
   $("gallery-list").innerHTML=gallery.error?errorCard(gallery.error.message):(gallery.data.length?gallery.data.map(g=>{const {data}=supabase.storage.from("galerie").getPublicUrl(g.image_path);return `<article class="gallery-card"><img loading="lazy" src="${esc(data.publicUrl)}" alt="${esc(g.title||"Galeriebild")}"><div><strong>${esc(g.title||"Aus der Galerie")}</strong>${g.description?`<p>${esc(g.description)}</p>`:""}</div></article>`}).join(""):'<div class="empty-state">Noch keine Bilder in der Galerie.</div>');
