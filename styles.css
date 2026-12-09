@@ -36,3 +36,6 @@
 .manage-item-main small{color:var(--muted);font-size:11px}
 .manage-actions{display:flex;gap:16px;flex-wrap:wrap}
 .manage-actions .danger{color:#ffaaa0}
+
+/* Mobile admin tabs: keep all management sections visible */
+@media(max-width:620px){.admin-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.admin-tabs .tab{width:100%;min-width:0;min-height:42px;padding:10px 6px;font-size:13px;white-space:normal;line-height:1.2}.manage-group{min-width:0}.admin-gallery-item{align-items:flex-start;flex-wrap:wrap}.admin-gallery-info{flex:1 1 150px;min-width:0}}
