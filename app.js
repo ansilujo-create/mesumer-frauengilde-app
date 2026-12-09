@@ -67,5 +67,19 @@ $("photo-form").addEventListener("submit",async e=>{
   const {error}=await supabase.from("gallery").insert({title:fd.get("title")||null,description:fd.get("description")||null,image_path:path,published:fd.get("published")==="on"});
   if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Foto hochgeladen.");loadPublicContent();
 });
+
+// Mobile main navigation: scroll to each section and keep the selected item highlighted.
+document.querySelectorAll(".bottom-nav .nav-link").forEach(link => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    const targetId = link.getAttribute("href")?.slice(1);
+    const target = targetId === "start" ? document.querySelector(".hero") : document.getElementById(targetId);
+    if (!target) return;
+    document.querySelectorAll(".bottom-nav .nav-link").forEach(item => item.classList.toggle("active", item === link));
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    history.replaceState(null, "", `#${targetId}`);
+  });
+});
+
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 loadPublicContent();
