@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10271f">
+  <meta name="description" content="Die Mesumer Frauengilde – Termine, Neuigkeiten und Galerie.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/logo.webp">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Mesumer Frauengilde</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/logo.webp" alt="Logo der Mesumer Frauengilde" class="brand-logo">
+        <div><span class="eyebrow">Willkommen bei</span><strong>Mesumer Frauengilde</strong></div>
+      </div>
+      <button class="icon-button" id="admin-open" aria-label="Vorstandsbereich öffnen" title="Vorstand">♙</button>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow gold">Gemeinsam · Traditionell · Verbunden</p>
+        <h1>Schön, dass du da bist.</h1>
+        <p>Hier findest du aktuelle Termine, Neuigkeiten und Erinnerungen aus dem Vereinsleben.</p>
+        <a class="button button-gold" href="#termine">Termine entdecken</a>
+      </section>
+
+      <section class="section" id="termine">
+        <div class="section-heading"><div><p class="eyebrow">Auf einen Blick</p><h2>Nächste Termine</h2></div><span class="section-mark">01</span></div>
+        <div id="events-list" class="stack"><div class="empty-state">Termine werden geladen …</div></div>
+      </section>
+
+      <section class="section" id="news">
+        <div class="section-heading"><div><p class="eyebrow">Aus dem Verein</p><h2>Neuigkeiten</h2></div><span class="section-mark">02</span></div>
+        <div id="news-list" class="stack"><div class="empty-state">Neuigkeiten werden geladen …</div></div>
+      </section>
+
+      <section class="section" id="galerie">
+        <div class="section-heading"><div><p class="eyebrow">Gemeinsame Erinnerungen</p><h2>Galerie</h2></div><span class="section-mark">03</span></div>
+        <div id="gallery-list" class="gallery-grid"><div class="empty-state">Bilder werden geladen …</div></div>
+      </section>
+
+      <section class="join-card" id="kontakt">
+        <p class="eyebrow gold">Dabei sein</p><h2>Du möchtest Mitglied werden?</h2>
+        <p>Wir freuen uns über neue Gesichter und gemeinschaftliches Engagement.</p>
+        <a class="button button-outline" href="mailto:kontakt@mesumer-frauengilde.de?subject=Mitgliedschaft%20Mesumer%20Frauengilde">Kontakt aufnehmen</a>
+        <small>Bitte die Kontaktadresse vor Veröffentlichung mit der Gilde abstimmen.</small>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Hauptnavigation">
+      <a href="#start" class="nav-link active">⌂<span>Start</span></a>
+      <a href="#termine" class="nav-link">▦<span>Termine</span></a>
+      <a href="#news" class="nav-link">▤<span>News</span></a>
+      <a href="#galerie" class="nav-link">▧<span>Galerie</span></a>
+    </nav>
+  </div>
+
+  <dialog id="admin-dialog" class="modal">
+    <form method="dialog" class="modal-head"><div><p class="eyebrow gold">Geschützter Bereich</p><h2>Vorstands-Login</h2></div><button class="icon-button" aria-label="Schließen">×</button></form>
+    <div id="login-panel" class="modal-body">
+      <label>E-Mail-Adresse<input id="login-email" type="email" autocomplete="username" required placeholder="vorstand@…"></label>
+      <label>Passwort<input id="login-password" type="password" autocomplete="current-password" required placeholder="Dein Passwort"></label>
+      <button class="button button-gold full" id="login-button" type="button">Anmelden</button>
+      <p class="hint">Jedes Vorstandsmitglied erhält einen eigenen Zugang.</p>
+      <p id="login-message" class="message" role="status"></p>
+    </div>
+    <div id="admin-panel" class="modal-body hidden">
+      <div class="admin-top"><span id="admin-email"></span><button class="text-button" id="logout-button">Abmelden</button></div>
+      <div class="admin-tabs"><button class="tab active" data-tab="event-form">Termin</button><button class="tab" data-tab="news-form">News</button><button class="tab" data-tab="photo-form">Foto</button></div>
+      <form id="event-form" class="admin-form">
+        <h3>Termin veröffentlichen</h3>
+        <label>Titel<input name="title" required maxlength="120"></label>
+        <label>Ort<input name="location" maxlength="160"></label>
+        <label>Beginn<input name="starts_at" type="datetime-local" required></label>
+        <label>Beschreibung<textarea name="description" rows="3"></textarea></label>
+        <label class="check"><input name="published" type="checkbox" checked> Sofort veröffentlichen</label>
+        <button class="button button-gold full">Termin speichern</button>
+      </form>
+      <form id="news-form" class="admin-form hidden">
+        <h3>Neuigkeit veröffentlichen</h3>
+        <label>Überschrift<input name="title" required maxlength="160"></label>
+        <label>Text<textarea name="content" rows="5" required></textarea></label>
+        <label class="check"><input name="published" type="checkbox" checked> Sofort veröffentlichen</label>
+        <button class="button button-gold full">Neuigkeit speichern</button>
+      </form>
+      <form id="photo-form" class="admin-form hidden">
+        <h3>Galeriebild hochladen</h3>
+        <label>Bildtitel<input name="title" maxlength="120"></label>
+        <label>Beschreibung<textarea name="description" rows="2"></textarea></label>
+        <label>Foto<input name="photo" type="file" accept="image/*" required></label>
+        <label class="check"><input name="published" type="checkbox" checked> Sofort veröffentlichen</label>
+        <button class="button button-gold full">Foto hochladen</button>
+      </form>
+      <p id="admin-message" class="message" role="status"></p>
+    </div>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

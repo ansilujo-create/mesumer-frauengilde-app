@@ -1,0 +1,22 @@
+{
+  "name": "Mesumer Frauengilde",
+  "short_name": "Frauengilde",
+  "description": "Termine, Neuigkeiten und Galerie der Mesumer Frauengilde.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1c16",
+  "theme_color": "#10271f",
+  "icons": [
+    {
+      "src": "./assets/logo.webp",
+      "sizes": "any",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "lifestyle",
+    "social"
+  ]
+}

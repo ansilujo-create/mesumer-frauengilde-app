@@ -1,0 +1,71 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+// These are public client-side settings. Never put a service-role or secret key here.
+const SUPABASE_URL = "https://bhfwgrmnvmvhsmwgtqkh.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_02TTikPLC5ZfvFrImX3Uow_zpH-9piy";
+const configured = SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
+const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
+
+const $ = (id) => document.getElementById(id);
+const dialog = $("admin-dialog");
+const setMessage = (id, message, error=false) => { const el=$(id); el.textContent=message; el.style.color=error?"#ffb2a8":"#d8b66a"; };
+const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateText = value => new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
+
+async function loadPublicContent(){
+  if(!supabase){
+    ["events-list","news-list","gallery-list"].forEach(id=>$(id).innerHTML='<div class="empty-state">Bitte zuerst den Publishable Key in app.js eintragen.</div>');
+    return;
+  }
+  const [events,news,gallery]=await Promise.all([
+    supabase.from("events").select("*").eq("published",true).gte("starts_at",new Date(Date.now()-86400000).toISOString()).order("starts_at").limit(8),
+    supabase.from("news").select("*").eq("published",true).order("created_at",{ascending:false}).limit(6),
+    supabase.from("gallery").select("*").eq("published",true).order("created_at",{ascending:false}).limit(12)
+  ]);
+  $("events-list").innerHTML=events.error?errorCard(events.error.message):(events.data.length?events.data.map(e=>`<article class="content-card"><span class="date-chip">${esc(dateText(e.starts_at))}</span><h3>${esc(e.title)}</h3>${e.location?`<p>⌖ ${esc(e.location)}</p>`:""}${e.description?`<p>${esc(e.description)}</p>`:""}</article>`).join(""):'<div class="empty-state">Aktuell sind keine Termine eingetragen.</div>');
+  $("news-list").innerHTML=news.error?errorCard(news.error.message):(news.data.length?news.data.map(n=>`<article class="content-card"><h3>${esc(n.title)}</h3><p>${esc(n.content||"")}</p><p>${esc(new Date(n.created_at).toLocaleDateString("de-DE"))}</p></article>`).join(""):'<div class="empty-state">Noch keine Neuigkeiten veröffentlicht.</div>');
+  $("gallery-list").innerHTML=gallery.error?errorCard(gallery.error.message):(gallery.data.length?gallery.data.map(g=>{const {data}=supabase.storage.from("galerie").getPublicUrl(g.image_path);return `<article class="gallery-card"><img loading="lazy" src="${esc(data.publicUrl)}" alt="${esc(g.title||"Galeriebild")}"><div><strong>${esc(g.title||"Aus der Galerie")}</strong>${g.description?`<p>${esc(g.description)}</p>`:""}</div></article>`}).join(""):'<div class="empty-state">Noch keine Bilder in der Galerie.</div>');
+}
+function errorCard(msg){return `<div class="empty-state">Inhalte konnten nicht geladen werden. Bitte später erneut versuchen.<br><small>${esc(msg)}</small></div>`;}
+
+$("admin-open").addEventListener("click", async()=>{dialog.showModal(); if(supabase){const {data:{session}}=await supabase.auth.getSession(); if(session) showAdmin(session.user);}});
+dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
+function showAdmin(user){$("login-panel").classList.add("hidden");$("admin-panel").classList.remove("hidden");$("admin-email").textContent=user.email||"Angemeldet";}
+function showLogin(){$("admin-panel").classList.add("hidden");$("login-panel").classList.remove("hidden");}
+$("login-button").addEventListener("click",async()=>{
+  if(!supabase){setMessage("login-message","Bitte trage zuerst deinen Publishable Key in app.js ein.",true);return;}
+  const email=$("login-email").value.trim(),password=$("login-password").value;
+  const {data,error}=await supabase.auth.signInWithPassword({email,password});
+  if(error){setMessage("login-message",error.message,true);return;}
+  const {data:admin,error:adminError}=await supabase.from("admins").select("role").eq("user_id",data.user.id).maybeSingle();
+  if(adminError||!admin){await supabase.auth.signOut();setMessage("login-message","Für dieses Konto ist kein Vorstands-Zugang eingerichtet.",true);return;}
+  showAdmin(data.user);setMessage("admin-message",`Angemeldet als ${admin.role}.`);
+});
+$("logout-button").addEventListener("click",async()=>{await supabase?.auth.signOut();showLogin();setMessage("login-message","Du wurdest abgemeldet.");});
+document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===tab));
+  document.querySelectorAll(".admin-form").forEach(f=>f.classList.toggle("hidden",f.id!==tab.dataset.tab));
+}));
+$("event-form").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,fd=new FormData(f);
+  const payload={title:fd.get("title"),location:fd.get("location")||null,starts_at:new Date(fd.get("starts_at")).toISOString(),description:fd.get("description")||null,published:fd.get("published")==="on"};
+  const {error}=await supabase.from("events").insert(payload);if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Termin gespeichert.");loadPublicContent();
+});
+$("news-form").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,fd=new FormData(f);
+  const payload={title:fd.get("title"),content:fd.get("content"),published:fd.get("published")==="on"};
+  const {error}=await supabase.from("news").insert(payload);if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Neuigkeit gespeichert.");loadPublicContent();
+});
+$("photo-form").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,fd=new FormData(f),file=fd.get("photo");
+  if(!file||!file.size){setMessage("admin-message","Bitte ein Bild auswählen.",true);return;}
+  if(file.size>8*1024*1024){setMessage("admin-message","Das Bild ist größer als 8 MB.",true);return;}
+  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const path=`${crypto.randomUUID()}.${ext}`;
+  const upload=await supabase.storage.from("galerie").upload(path,file,{upsert:false,contentType:file.type});
+  if(upload.error){setMessage("admin-message",upload.error.message,true);return;}
+  const {error}=await supabase.from("gallery").insert({title:fd.get("title")||null,description:fd.get("description")||null,image_path:path,published:fd.get("published")==="on"});
+  if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Foto hochgeladen.");loadPublicContent();
+});
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+loadPublicContent();
