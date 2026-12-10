@@ -269,7 +269,7 @@ document.querySelectorAll("[data-go-page]").forEach(button => {
   button.addEventListener("click", () => showPage(button.dataset.goPage));
 });
 const initialPage = location.hash.slice(1);
-if (["start", "termine", "news", "galerie"].includes(initialPage)) showPage(initialPage);
+if (["start", "termine", "news", "galerie", "mitglied"].includes(initialPage)) showPage(initialPage);
 
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 loadPublicContent();

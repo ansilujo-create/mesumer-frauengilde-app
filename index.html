@@ -39,8 +39,8 @@
         <section class="join-card" id="kontakt">
           <p class="eyebrow gold">Dabei sein</p><h2>Du möchtest Mitglied werden?</h2>
           <p>Wir freuen uns über neue Gesichter und gemeinschaftliches Engagement.</p>
-          <a class="button button-outline" href="mailto:kontakt@mesumer-frauengilde.de?subject=Mitgliedschaft%20Mesumer%20Frauengilde">Kontakt aufnehmen</a>
-          <small>Bitte die Kontaktadresse vor Veröffentlichung mit der Gilde abstimmen.</small>
+          <button class="button button-outline" type="button" data-go-page="mitglied">Jetzt Mitglied werden</button>
+          <small>Fülle den Antrag direkt auf deinem Smartphone aus und unterschreibe digital.</small>
         </section>
       </section>
 
@@ -65,6 +65,50 @@
         </section>
       </section>
 
+
+      <section class="page-view hidden" id="page-mitglied" data-page="mitglied">
+        <section class="section page-section member-section">
+          <div class="section-heading"><div><p class="eyebrow">Schön, dass du dabei sein möchtest</p><h2>Mitgliedsantrag</h2></div><span class="section-mark">04</span></div>
+          <p class="member-intro">Fülle die Angaben aus. Anschließend wird die originale Beitrittserklärung als PDF erstellt. Du kannst direkt auf dem Smartphone unterschreiben und den Antrag an die Gilde senden.</p>
+          <form id="member-form" class="member-form">
+            <label class="member-honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+            <h3>Persönliche Angaben</h3>
+            <div class="member-fields two"><label>Nachname<input name="surname" autocomplete="family-name" required></label><label>Vorname<input name="firstname" autocomplete="given-name" required></label></div>
+            <label>Straße und Hausnummer<input name="street" autocomplete="street-address" required></label>
+            <div class="member-fields two"><label>PLZ<input name="zip" inputmode="numeric" autocomplete="postal-code" required></label><label>Wohnort<input name="city" autocomplete="address-level2" required></label></div>
+            <div class="member-fields two"><label>Telefon<input name="phone" type="tel" autocomplete="tel"></label><label>Mobil<input name="mobile" type="tel"></label></div>
+            <label>E-Mail<input name="email" type="email" autocomplete="email" required></label>
+            <label>Geburtsdatum<input name="birthdate" type="date" required></label>
+            <h3>SEPA-Lastschriftmandat</h3>
+            <label>IBAN<input name="iban" autocomplete="off" autocapitalize="characters" required placeholder="DE…"></label>
+            <div class="member-fields two"><label>BIC<input name="bic" autocomplete="off" autocapitalize="characters"></label><label>Kreditinstitut<input name="bank" required></label></div>
+            <div id="guardian-fields" class="guardian-fields hidden">
+              <h3>Angaben der erziehungsberechtigten Person</h3>
+              <p class="hint">Der Originalantrag sieht für Mitgliedschaftsanwärterinnen unter 18 Jahren eine Erklärung der gesetzlichen Vertretung vor. Mindesteintrittsalter: 16 Jahre.</p>
+              <div class="member-fields two"><label>Nachname Erziehungsberechtigte/r<input name="guardianSurname"></label><label>Vorname Erziehungsberechtigte/r<input name="guardianFirstname"></label></div>
+            </div>
+            <h3>Einverständnisse</h3>
+            <label class="member-check"><input name="privacyConsent" type="checkbox" required><span>Ich bin mit der im Originalantrag beschriebenen elektronischen Verarbeitung meiner Mitgliedsdaten und der dort genannten Übermittlung einverstanden. Dieses Einverständnis ist laut Originalantrag Voraussetzung für die Aufnahme.</span></label>
+            <label class="member-check"><input name="mediaConsent" type="checkbox"><span>Ich willige freiwillig ein, dass die Gilde Fotos und personenbezogene Daten im Zusammenhang mit dem Vereinszweck in Zeitung, Homepage, Facebook, Instagram sowie weiteren Print- und Medienangeboten veröffentlicht.</span></label>
+            <p class="hint">Die Foto-/Medieneinwilligung ist freiwillig und wird im PDF gesondert als Ja/Nein gekennzeichnet.</p>
+            <button class="button button-gold full" type="submit" id="member-create-pdf">PDF erstellen und unterschreiben</button>
+            <p id="member-message" class="message" role="status"></p>
+          </form>
+          <section id="member-signing" class="member-signing hidden">
+            <div class="member-signing-head"><h3>PDF unterschreiben</h3><p>Unterschreibe mit dem Finger oder einem Stift in den Feldern. Die Unterschriften werden in die PDF eingesetzt.</p></div>
+            <div class="signature-card"><strong>1. Beitrittserklärung – Unterschrift</strong><canvas class="signature-pad" id="sig-member" aria-label="Unterschrift Beitrittserklärung"></canvas><button type="button" class="text-button clear-signature" data-clear-signature="sig-member">Unterschrift löschen</button></div>
+            <div class="signature-card"><strong>2. SEPA-Mandat – Kontoinhaberin/Kontoinhaber</strong><canvas class="signature-pad" id="sig-sepa" aria-label="Unterschrift SEPA-Mandat"></canvas><button type="button" class="text-button clear-signature" data-clear-signature="sig-sepa">Unterschrift löschen</button></div>
+            <div class="signature-card"><strong>3. Datenschutzhinweise – Unterschrift</strong><canvas class="signature-pad" id="sig-privacy" aria-label="Unterschrift Datenschutzhinweise"></canvas><button type="button" class="text-button clear-signature" data-clear-signature="sig-privacy">Unterschrift löschen</button></div>
+            <div id="guardian-signature-card" class="signature-card hidden"><strong>4. Gesetzliche Vertretung – Unterschrift</strong><canvas class="signature-pad" id="sig-guardian" aria-label="Unterschrift gesetzliche Vertretung"></canvas><button type="button" class="text-button clear-signature" data-clear-signature="sig-guardian">Unterschrift löschen</button></div>
+            <button class="button button-outline full" type="button" id="member-preview">PDF-Vorschau anzeigen</button>
+            <iframe id="member-pdf-preview" class="member-pdf-preview hidden" title="Vorschau des Mitgliedsantrags"></iframe>
+            <button class="button button-gold full" type="button" id="member-send">Unterschriebenen Antrag sicher per E-Mail senden</button>
+            <p id="member-send-message" class="message" role="status"></p>
+            <p class="hint">Der Antrag wird nicht öffentlich in der App gespeichert. Zum Versand wird die PDF an den E-Mail-Dienst der Gilde übermittelt.</p>
+          </section>
+        </section>
+      </section>
+
       <section class="page-view hidden" id="page-galerie" data-page="galerie">
         <section class="section page-section">
           <div class="section-heading"><div><p class="eyebrow">Gemeinsame Erinnerungen</p><h2>Galerie</h2></div><span class="section-mark">03</span></div>
@@ -78,6 +122,7 @@
       <a href="#termine" data-page="termine" class="nav-link">▦<span>Termine</span></a>
       <a href="#news" data-page="news" class="nav-link">▤<span>News</span></a>
       <a href="#galerie" data-page="galerie" class="nav-link">▧<span>Galerie</span></a>
+      <a href="#mitglied" data-page="mitglied" class="nav-link">＋<span>Mitglied</span></a>
     </nav>
   </div>
 
@@ -137,5 +182,6 @@
     </div>
   </dialog>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./member.js"></script>
 </body>
 </html>
