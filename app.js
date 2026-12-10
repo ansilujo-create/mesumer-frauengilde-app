@@ -88,10 +88,11 @@ async function loadPublicContent(){
     $("calendar-grid").innerHTML='<div class="empty-state">Kalender nicht verfügbar.</div>';
     return;
   }
-  const [events,news,gallery]=await Promise.all([
+  const [events,news,gallery,sponsors]=await Promise.all([
     supabase.from("events").select("*").eq("published",true).gte("starts_at",new Date(Date.now()-86400000).toISOString()).order("starts_at").limit(500),
     supabase.from("news").select("*").eq("published",true).order("created_at",{ascending:false}).limit(6),
-    supabase.from("gallery").select("*").eq("published",true).order("created_at",{ascending:false}).limit(12)
+    supabase.from("gallery").select("*").eq("published",true).order("created_at",{ascending:false}).limit(12),
+    supabase.from("sponsors").select("*").eq("published",true).order("created_at",{ascending:true})
   ]);
   publicEvents = !events.error && events.data ? events.data : [];
   renderNextEvent(publicEvents.length ? publicEvents[0] : null);
@@ -100,6 +101,17 @@ async function loadPublicContent(){
   $("news-list").innerHTML=news.error?errorCard(news.error.message):(news.data.length?news.data.map(n=>`<article class="content-card"><h3>${esc(n.title)}</h3><p>${esc(n.content||"")}</p><p>${esc(new Date(n.created_at).toLocaleDateString("de-DE"))}</p></article>`).join(""):'<div class="empty-state">Noch keine Neuigkeiten veröffentlicht.</div>');
   if(gallery.error) $("gallery-list").innerHTML=errorCard(gallery.error.message);
   else renderGallery(gallery.data||[]);
+  renderSponsors(sponsors);
+}
+function renderSponsors(result){
+  const host=$("sponsors-list");
+  if(result?.error){host.innerHTML=errorCard(result.error.message);return;}
+  const items=result?.data||[];
+  host.innerHTML=items.length?items.map(s=>{
+    const logo=s.logo_path?supabase.storage.from("galerie").getPublicUrl(s.logo_path).data.publicUrl:"";
+    const card=`<article class="sponsor-card">${logo?`<img src="${esc(logo)}" alt="Logo ${esc(s.name)}" loading="lazy">`:""}<h3>${esc(s.name)}</h3>${s.website?`<a href="${esc(s.website)}" target="_blank" rel="noopener noreferrer">Website besuchen ↗</a>`:""}</article>`;
+    return card;
+  }).join(""):'<div class="empty-state">Unsere Sponsoren werden hier bald vorgestellt.</div>';
 }
 
 let galleryItems=[], galleryFiltered=[], galleryIndex=0;
@@ -183,30 +195,41 @@ document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>
 }));
 async function loadAdminManager(){
   if (!supabase) return;
-  const [events, news, gallery] = await Promise.all([
+  const [events, news, gallery, sponsors] = await Promise.all([
     supabase.from("events").select("*").order("starts_at",{ascending:false}),
     supabase.from("news").select("*").order("created_at",{ascending:false}),
-    supabase.from("gallery").select("*").order("created_at",{ascending:false})
+    supabase.from("gallery").select("*").order("created_at",{ascending:false}),
+    supabase.from("sponsors").select("*").order("created_at",{ascending:false})
   ]);
   renderManageList("manage-events", events, "event");
   renderManageList("manage-news", news, "news");
   renderManageList("manage-gallery", gallery, "gallery");
+  renderManageList("manage-sponsors", sponsors, "sponsor");
 }
 function renderManageList(hostId, result, kind){
   const host=$(hostId);
   if(result.error){host.innerHTML=`<p class="message">${esc(result.error.message)}</p>`;return;}
   if(!result.data?.length){host.innerHTML='<p class="hint">Noch keine Einträge vorhanden.</p>';return;}
   host.innerHTML=result.data.map(item=>{
-    const title= item.title || "Ohne Titel";
+    const title= kind==="sponsor" ? (item.name||"Sponsor") : (item.title || "Ohne Titel");
     const meta=kind==="event" ? dateText(item.starts_at) : (item.published ? "Veröffentlicht" : "Entwurf");
-    const image=kind==="gallery" ? `<img src="${esc(supabase.storage.from("galerie").getPublicUrl(item.image_path).data.publicUrl)}" alt="">` : "";
+    const image=kind==="gallery" ? `<img src="${esc(supabase.storage.from("galerie").getPublicUrl(item.image_path).data.publicUrl)}" alt="">` : kind==="sponsor" && item.logo_path ? `<img src="${esc(supabase.storage.from("galerie").getPublicUrl(item.logo_path).data.publicUrl)}" alt="">` : "";
     return `<article class="manage-item">${image}<div class="manage-item-main"><strong>${esc(title)}</strong><small>${esc(meta)}</small><div class="manage-actions"><button type="button" class="text-button" data-manage-edit="${kind}" data-id="${esc(item.id)}">Bearbeiten</button><button type="button" class="text-button danger" data-manage-delete="${kind}" data-id="${esc(item.id)}">Löschen</button></div></div></article>`;
   }).join("");
 }
 async function editManagedItem(kind,id){
-  const table=kind==="event"?"events":kind==="news"?"news":"gallery";
+  const table=kind==="event"?"events":kind==="news"?"news":kind==="sponsor"?"sponsors":"gallery";
   const {data:item,error}=await supabase.from(table).select("*").eq("id",id).single();
   if(error||!item){setMessage("admin-message",error?.message||"Eintrag nicht gefunden.",true);return;}
+  if(kind==="sponsor"){
+    const name=prompt("Firmenname:",item.name||"");if(name===null)return;
+    const website=prompt("Webseite (optional):",item.website||"");if(website===null)return;
+    const published=prompt("Veröffentlichen? Ja oder Nein:",item.published?"Ja":"Nein");if(published===null)return;
+    const updates={name:name.trim(),website:website.trim()||null,published:/^(j|ja|y|yes)$/i.test(published.trim())};
+    const {error:updateError}=await supabase.from("sponsors").update(updates).eq("id",id);
+    if(updateError){setMessage("admin-message",updateError.message,true);return;}
+    setMessage("admin-message","Sponsor aktualisiert.");await Promise.all([loadAdminManager(),loadPublicContent()]);return;
+  }
   const title=prompt("Titel:",item.title||"");
   if(title===null)return;
   const updates={title:title.trim()};
@@ -246,12 +269,13 @@ async function editManagedItem(kind,id){
   await Promise.all([loadAdminManager(),loadPublicContent()]);
 }
 async function deleteManagedItem(kind,id){
-  const table=kind==="event"?"events":kind==="news"?"news":"gallery";
+  const table=kind==="event"?"events":kind==="news"?"news":kind==="sponsor"?"sponsors":"gallery";
   if(!confirm("Diesen Eintrag wirklich dauerhaft löschen?"))return;
-  if(kind==="gallery"){
-    const {data:item,error:readError}=await supabase.from("gallery").select("image_path").eq("id",id).single();
+  if(kind==="gallery" || kind==="sponsor"){
+    const tableName=kind==="gallery"?"gallery":"sponsors";const pathColumn=kind==="gallery"?"image_path":"logo_path";
+    const {data:item,error:readError}=await supabase.from(tableName).select(pathColumn).eq("id",id).single();
     if(readError){setMessage("admin-message",readError.message,true);return;}
-    const {error:storageError}=await supabase.storage.from("galerie").remove([item.image_path]);
+    const {error:storageError}=await supabase.storage.from("galerie").remove([item[pathColumn]]);
     if(storageError){setMessage("admin-message",storageError.message,true);return;}
   }
   const {error}=await supabase.from(table).delete().eq("id",id);
@@ -286,6 +310,21 @@ $("photo-form").addEventListener("submit",async e=>{
   if(upload.error){setMessage("admin-message",upload.error.message,true);return;}
   const {error}=await supabase.from("gallery").insert({title:fd.get("title")||null,description:fd.get("description")||null,album_name:(fd.get("album_name")||"Allgemein").trim()||"Allgemein",image_path:path,published:fd.get("published")==="on"});
   if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Foto hochgeladen.");loadPublicContent();
+});
+
+$("sponsor-form").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,fd=new FormData(f),file=fd.get("logo");
+  const name=(fd.get("name")||"").trim();if(!name){setMessage("admin-message","Bitte einen Firmennamen eingeben.",true);return;}
+  if(!file||!file.size){setMessage("admin-message","Bitte ein Logo auswählen.",true);return;}
+  if(file.size>8*1024*1024){setMessage("admin-message","Das Logo ist größer als 8 MB.",true);return;}
+  const ext=(file.name.split(".").pop()||"png").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const path=`sponsors/${crypto.randomUUID()}.${ext}`;
+  const upload=await supabase.storage.from("galerie").upload(path,file,{upsert:false,contentType:file.type});
+  if(upload.error){setMessage("admin-message",upload.error.message,true);return;}
+  let website=(fd.get("website")||"").trim();if(website && !/^https?:\/\//i.test(website))website="https://"+website;
+  const {error}=await supabase.from("sponsors").insert({name,website:website||null,logo_path:path,published:fd.get("published")==="on"});
+  if(error){await supabase.storage.from("galerie").remove([path]);setMessage("admin-message",error.message,true);return;}
+  f.reset();setMessage("admin-message","Sponsor gespeichert.");await Promise.all([loadAdminManager(),loadPublicContent()]);
 });
 
 // App-style navigation: each bottom item opens its own full page view.

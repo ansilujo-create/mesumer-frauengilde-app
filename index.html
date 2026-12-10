@@ -48,6 +48,11 @@
           <h2>Kontakt</h2>
           <a href="mailto:info@mesumer-frauengilde.de">info@mesumer-frauengilde.de</a>
         </section>
+        <footer class="home-footer">
+          <a class="footer-link" href="#sponsoren" data-go-page="sponsoren">Unsere Sponsoren <span aria-hidden="true">→</span></a>
+          <a class="footer-link" href="#impressum" data-go-page="impressum">Impressum <span aria-hidden="true">→</span></a>
+          <p>© Mesumer Frauengilde</p>
+        </footer>
       </section>
 
       <section class="page-view hidden" id="page-termine" data-page="termine">
@@ -124,6 +129,23 @@
           <div id="gallery-list" class="gallery-grid"><div class="empty-state">Bilder werden geladen …</div></div>
         </section>
       </section>
+
+      <section class="page-view hidden" id="page-sponsoren" data-page="sponsoren">
+        <section class="section page-section">
+          <div class="section-heading"><div><p class="eyebrow">Danke für eure Unterstützung</p><h2>Unsere Sponsoren</h2></div><span class="section-mark">♥</span></div>
+          <p class="page-intro">Wir bedanken uns herzlich bei allen Unternehmen und Unterstützern, die unsere Vereinsarbeit möglich machen.</p>
+          <div id="sponsors-list" class="sponsors-grid"><div class="empty-state">Sponsoren werden geladen …</div></div>
+          <button class="button button-outline" type="button" data-go-page="start">Zurück zur Startseite</button>
+        </section>
+      </section>
+
+      <section class="page-view hidden" id="page-impressum" data-page="impressum">
+        <section class="section page-section">
+          <div class="section-heading"><div><p class="eyebrow">Rechtliche Informationen</p><h2>Impressum</h2></div></div>
+          <div class="content-card"><p>Die Angaben für das Impressum werden derzeit ergänzt.</p><p>Kontakt: <a href="mailto:info@mesumer-frauengilde.de">info@mesumer-frauengilde.de</a></p></div>
+          <button class="button button-outline" type="button" data-go-page="start">Zurück zur Startseite</button>
+        </section>
+      </section>
     </main>
 
     <nav class="bottom-nav" aria-label="Hauptnavigation">
@@ -155,7 +177,7 @@
     </div>
     <div id="admin-panel" class="modal-body hidden">
       <div class="admin-top"><span id="admin-email"></span><button class="text-button" id="logout-button">Abmelden</button></div>
-      <div class="admin-tabs"><button class="tab active" data-tab="event-form">Termin</button><button class="tab" data-tab="news-form">News</button><button class="tab" data-tab="photo-form">Foto</button><button class="tab" data-tab="content-manage">Verwalten</button></div>
+      <div class="admin-tabs"><button class="tab active" data-tab="event-form">Termin</button><button class="tab" data-tab="news-form">News</button><button class="tab" data-tab="photo-form">Foto</button><button class="tab" data-tab="sponsor-form">Sponsor</button><button class="tab" data-tab="content-manage">Verwalten</button></div>
       <form id="event-form" class="admin-form">
         <h3>Termin veröffentlichen</h3>
         <label>Titel<input name="title" required maxlength="120"></label>
@@ -181,12 +203,21 @@
         <label class="check"><input name="published" type="checkbox" checked> Sofort veröffentlichen</label>
         <button class="button button-gold full">Foto hochladen</button>
       </form>
+      <form id="sponsor-form" class="admin-form hidden">
+        <h3>Sponsor hinzufügen</h3>
+        <label>Firmenname<input name="name" required maxlength="140" placeholder="Name des Unternehmens"></label>
+        <label>Webseite (optional)<input name="website" type="url" placeholder="https://…"></label>
+        <label>Logo<input name="logo" type="file" accept="image/*" required></label>
+        <label class="check"><input name="published" type="checkbox" checked> Sofort veröffentlichen</label>
+        <button class="button button-gold full">Sponsor speichern</button>
+      </form>
       <section id="content-manage" class="admin-form hidden">
         <h3>Inhalte verwalten</h3>
-        <p class="hint">Termine, Neuigkeiten und Galeriebilder bearbeiten oder löschen.</p>
+        <p class="hint">Termine, Neuigkeiten, Galeriebilder und Sponsoren bearbeiten oder löschen.</p>
         <div class="manage-group"><h4>Termine</h4><div id="manage-events" class="manage-list">Wird geladen …</div></div>
         <div class="manage-group"><h4>News</h4><div id="manage-news" class="manage-list">Wird geladen …</div></div>
         <div class="manage-group"><h4>Galeriebilder</h4><div id="manage-gallery" class="manage-list">Wird geladen …</div></div>
+        <div class="manage-group"><h4>Sponsoren</h4><div id="manage-sponsors" class="manage-list">Wird geladen …</div></div>
       </section>
       <p id="admin-message" class="message" role="status"></p>
     </div>
