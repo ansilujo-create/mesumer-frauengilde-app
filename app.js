@@ -21,6 +21,42 @@ const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;
 const dateText = value => new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
 
 let countdownTimer = null;
+let publicEvents = [];
+let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let selectedCalendarDate = new Date();
+const dayKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+const eventDayKey = value => { const d = new Date(value); return dayKey(d); };
+function renderCalendar(){
+  const monthLabel = new Intl.DateTimeFormat("de-DE",{month:"long",year:"numeric"}).format(calendarMonth);
+  $("calendar-month").textContent = monthLabel.charAt(0).toUpperCase()+monthLabel.slice(1);
+  const firstDay = new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
+  const offset = (firstDay.getDay()+6)%7;
+  const daysInMonth = new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,0).getDate();
+  const eventDays = new Set(publicEvents.map(e=>eventDayKey(e.starts_at)));
+  const todayKey = dayKey(new Date());
+  let html = "";
+  for(let i=0;i<offset;i++) html += '<span class="calendar-blank" aria-hidden="true"></span>';
+  for(let day=1;day<=daysInMonth;day++){
+    const date = new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),day);
+    const key = dayKey(date);
+    const classes = ["calendar-day",key===dayKey(selectedCalendarDate)?"selected":"",key===todayKey?"today":"",eventDays.has(key)?"has-event":""].filter(Boolean).join(" ");
+    html += `<button type="button" class="${classes}" data-calendar-day="${key}" aria-label="${day}. ${monthLabel}${eventDays.has(key)?", mit Veranstaltung":""}">${day}${eventDays.has(key)?'<i></i>':""}</button>`;
+  }
+  $("calendar-grid").innerHTML=html;
+  $("calendar-grid").querySelectorAll("[data-calendar-day]").forEach(button=>button.addEventListener("click",()=>{
+    const [y,m,d]=button.dataset.calendarDay.split("-").map(Number);
+    selectedCalendarDate=new Date(y,m-1,d); renderCalendar(); renderSelectedDay();
+  }));
+  renderSelectedDay();
+}
+function renderSelectedDay(){
+  const key=dayKey(selectedCalendarDate);
+  $("calendar-selected-date").textContent=new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(selectedCalendarDate);
+  const dayEvents=publicEvents.filter(e=>eventDayKey(e.starts_at)===key).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+  $("events-list").innerHTML=dayEvents.length?dayEvents.map(e=>`<article class="content-card"><span class="date-chip">${esc(dateText(e.starts_at))} Uhr</span><h3>${esc(e.title)}</h3>${e.location?`<p>⌖ ${esc(e.location)}</p>`:""}${e.description?`<p>${esc(e.description)}</p>`:""}</article>`).join(""):'<div class="empty-state">Für diesen Tag sind keine Veranstaltungen eingetragen. Wähle einen markierten Tag im Kalender aus.</div>';
+}
+$("calendar-prev").addEventListener("click",()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderCalendar();});
+$("calendar-next").addEventListener("click",()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderCalendar();});
 function renderNextEvent(event){
   const host = $("next-event-content");
   if (countdownTimer) clearInterval(countdownTimer);
@@ -49,15 +85,18 @@ function renderNextEvent(event){
 async function loadPublicContent(){
   if(!supabase){
     ["events-list","news-list","gallery-list"].forEach(id=>$(id).innerHTML='<div class="empty-state">Bitte zuerst den Publishable Key in app.js eintragen.</div>');
+    $("calendar-grid").innerHTML='<div class="empty-state">Kalender nicht verfügbar.</div>';
     return;
   }
   const [events,news,gallery]=await Promise.all([
-    supabase.from("events").select("*").eq("published",true).gte("starts_at",new Date(Date.now()-86400000).toISOString()).order("starts_at").limit(8),
+    supabase.from("events").select("*").eq("published",true).gte("starts_at",new Date(Date.now()-86400000).toISOString()).order("starts_at").limit(500),
     supabase.from("news").select("*").eq("published",true).order("created_at",{ascending:false}).limit(6),
     supabase.from("gallery").select("*").eq("published",true).order("created_at",{ascending:false}).limit(12)
   ]);
-  renderNextEvent(!events.error && events.data?.length ? events.data[0] : null);
-  $("events-list").innerHTML=events.error?errorCard(events.error.message):(events.data.length?events.data.map(e=>`<article class="content-card"><span class="date-chip">${esc(dateText(e.starts_at))}</span><h3>${esc(e.title)}</h3>${e.location?`<p>⌖ ${esc(e.location)}</p>`:""}${e.description?`<p>${esc(e.description)}</p>`:""}</article>`).join(""):'<div class="empty-state">Aktuell sind keine Termine eingetragen.</div>');
+  publicEvents = !events.error && events.data ? events.data : [];
+  renderNextEvent(publicEvents.length ? publicEvents[0] : null);
+  if(events.error){ $("calendar-grid").innerHTML=errorCard(events.error.message); $("events-list").innerHTML=errorCard(events.error.message); }
+  else { renderCalendar(); }
   $("news-list").innerHTML=news.error?errorCard(news.error.message):(news.data.length?news.data.map(n=>`<article class="content-card"><h3>${esc(n.title)}</h3><p>${esc(n.content||"")}</p><p>${esc(new Date(n.created_at).toLocaleDateString("de-DE"))}</p></article>`).join(""):'<div class="empty-state">Noch keine Neuigkeiten veröffentlicht.</div>');
   $("gallery-list").innerHTML=gallery.error?errorCard(gallery.error.message):(gallery.data.length?gallery.data.map(g=>{const {data}=supabase.storage.from("galerie").getPublicUrl(g.image_path);return `<article class="gallery-card"><img loading="lazy" src="${esc(data.publicUrl)}" alt="${esc(g.title||"Galeriebild")}"><div><strong>${esc(g.title||"Aus der Galerie")}</strong>${g.description?`<p>${esc(g.description)}</p>`:""}</div></article>`}).join(""):'<div class="empty-state">Noch keine Bilder in der Galerie.</div>');
 }

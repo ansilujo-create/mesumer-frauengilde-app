@@ -47,6 +47,13 @@
       <section class="page-view hidden" id="page-termine" data-page="termine">
         <section class="section page-section">
           <div class="section-heading"><div><p class="eyebrow">Auf einen Blick</p><h2>Termine</h2></div><span class="section-mark">01</span></div>
+          <section class="calendar-card" aria-label="Veranstaltungskalender">
+            <div class="calendar-top"><button class="calendar-arrow" id="calendar-prev" type="button" aria-label="Vorheriger Monat">‹</button><h3 id="calendar-month">Monat</h3><button class="calendar-arrow" id="calendar-next" type="button" aria-label="Nächster Monat">›</button></div>
+            <div class="calendar-weekdays" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+            <div id="calendar-grid" class="calendar-grid"><div class="empty-state">Kalender wird geladen …</div></div>
+            <p class="calendar-legend"><span></span> Tag mit Veranstaltung</p>
+          </section>
+          <div class="calendar-day-heading"><p class="eyebrow gold">Ausgewählter Tag</p><h3 id="calendar-selected-date">Termine</h3></div>
           <div id="events-list" class="stack"><div class="empty-state">Termine werden geladen …</div></div>
         </section>
       </section>
