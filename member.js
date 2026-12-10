@@ -86,8 +86,23 @@ async function createPdf(data) {
   const text = (page,t,x,y,size=9,f=font) => drawTop(page,t,x,y,size,f);
   const sign = async (page,id,x,y,w,h) => {
     const b64=signatureBytes(id); if(!b64) return;
-    const img=await pdf.embedPng(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)));
-    page.drawImage(img,{x,y:page.getHeight()-y-h,width:w,height:h});
+    const raw=await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const temp=document.createElement("canvas"); temp.width=raw.width; temp.height=raw.height;
+    const tctx=temp.getContext("2d"); tctx.drawImage(raw,0,0);
+    const pixels=tctx.getImageData(0,0,temp.width,temp.height).data;
+    let minX=temp.width,minY=temp.height,maxX=0,maxY=0;
+    for(let yy=0;yy<temp.height;yy+=2) for(let xx=0;xx<temp.width;xx+=2){
+      const k=(yy*temp.width+xx)*4;
+      if(pixels[k]<185 || pixels[k+1]<185 || pixels[k+2]<185){minX=Math.min(minX,xx);minY=Math.min(minY,yy);maxX=Math.max(maxX,xx);maxY=Math.max(maxY,yy);}
+    }
+    if(maxX<=minX || maxY<=minY) return;
+    const pad=8; minX=Math.max(0,minX-pad); minY=Math.max(0,minY-pad); maxX=Math.min(temp.width,maxX+pad); maxY=Math.min(temp.height,maxY+pad);
+    const crop=document.createElement("canvas"); crop.width=maxX-minX; crop.height=maxY-minY;
+    crop.getContext("2d").drawImage(temp,minX,minY,crop.width,crop.height,0,0,crop.width,crop.height);
+    const img=await pdf.embedPng(Uint8Array.from(atob(crop.toDataURL("image/png").split(",")[1]),c=>c.charCodeAt(0)));
+    const targetW=Math.min(w,145), targetH=Math.min(h,22), ratio=Math.min(targetW/img.width,targetH/img.height);
+    const drawW=img.width*ratio, drawH=img.height*ratio;
+    page.drawImage(img,{x,y:page.getHeight()-y-drawH,width:drawW,height:drawH});
   };
   // Coordinates are in PDF points measured from the top-left of the original A4 page.
   text(p1,today,284,153,8); // Eintritt ab
