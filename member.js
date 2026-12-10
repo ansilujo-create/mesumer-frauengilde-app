@@ -69,6 +69,17 @@ function drawTop(page, text, x, top, size=9, font, color=rgb(0.08,0.12,0.09)) {
 }
 function fitText(text, max=60) { return String(text || "").trim().slice(0,max); }
 function dateDE(value) { if(!value) return ""; return new Date(`${value}T12:00:00`).toLocaleDateString("de-DE"); }
+function bytesToBase64(bytes) {
+  // Avoid spreading a large PDF into one function call (can overflow the call stack on phones).
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode.apply(null, chunk);
+  }
+  return btoa(binary);
+}
+
 function signatureBytes(id) {
   const pad = pads.get(id);
   if (!pad?.hasInk()) return null;
@@ -198,7 +209,7 @@ $("member-send").addEventListener("click",async()=>{
   const button=$("member-send");button.disabled=true;button.textContent="Antrag wird gesendet …";
   try{
     latestPdfBytes=await createPdf(formData);
-    const base64= btoa(String.fromCharCode(...new Uint8Array(latestPdfBytes)));
+    const base64 = bytesToBase64(new Uint8Array(latestPdfBytes));
     const response=await fetch(`${SUPABASE_URL}/functions/v1/send-membership-application`,{
       method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":`Bearer ${SUPABASE_PUBLISHABLE_KEY}`},
       body:JSON.stringify({pdfBase64:base64,applicantName:`${formData.firstname} ${formData.surname}`,applicantEmail:formData.email,website:formData.website||""})
