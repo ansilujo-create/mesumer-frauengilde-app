@@ -53,7 +53,7 @@ function setupPad(id) {
   canvas.addEventListener("pointermove", e => { if(!drawing)return; e.preventDefault(); const p=point(e); ctx.lineTo(p.x,p.y); ctx.stroke(); });
   const end = () => { drawing=false; };
   canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end); canvas.addEventListener("lostpointercapture", end);
-  const clear = () => { ctx.clearRect(0,0,canvas.width,canvas.height); hasInk=false; };
+  const clear = () => { ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,canvas.width,canvas.height); ctx.restore(); hasInk=false; };
   pads.set(id,{canvas,hasInk:()=>hasInk,clear,resize});
   resize();
 }
@@ -87,35 +87,37 @@ async function createPdf(data) {
     const img=await pdf.embedPng(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)));
     page.drawImage(img,{x,y:page.getHeight()-y-h,width:w,height:h});
   };
-  // Page 1: personal data in the fields of the supplied original form.
-  text(p1,today,272,151,8);
-  text(p1,fitText(data.surname,35),65,187,9);
-  text(p1,fitText(data.firstname,35),340,187,9);
-  text(p1,fitText(data.street,65),65,213,9);
-  text(p1,`${fitText(data.zip,8)} ${fitText(data.city,35)}`,65,239,9);
-  text(p1,fitText(data.phone,24),65,265,9);
-  text(p1,fitText(data.mobile,24),340,265,9);
-  text(p1,fitText(data.email,55),65,291,9);
-  text(p1,dateDE(data.birthdate),65,317,9);
+  // Coordinates are measured against the supplied A4 template (595 x 842 pt).
+  // Text is placed AFTER the printed field labels, never over them.
+  text(p1,today,284,216,8); // Eintritt ab: date area
+  text(p1,fitText(data.surname,35),108,193,9);
+  text(p1,fitText(data.firstname,35),374,193,9);
+  text(p1,fitText(data.street,65),125,219,9);
+  text(p1,`${fitText(data.zip,8)} ${fitText(data.city,35)}`,112,245,9);
+  text(p1,fitText(data.phone,24),104,271,9);
+  text(p1,fitText(data.mobile,24),374,271,9);
+  text(p1,fitText(data.email,55),105,297,9);
+  text(p1,dateDE(data.birthdate),130,323,9);
+  // Main membership signature and SEPA signature align with the printed signature rules.
   text(p1,today,65,451,8);
   text(p1,today,65,728,8);
-  text(p1,fitText(data.iban.toUpperCase().replace(/\s/g,""),34),100,582,9);
-  text(p1,fitText(data.bic.toUpperCase(),20),100,608,9);
-  text(p1,fitText(data.bank,45),130,634,9);
-  await sign(p1,"sig-member",235,423,275,29);
-  await sign(p1,"sig-sepa",235,700,275,29);
+  text(p1,fitText(data.iban.toUpperCase().replace(/\s/g,""),34),105,578,9);
+  text(p1,fitText(data.bic.toUpperCase(),20),85,604,9);
+  text(p1,fitText(data.bank,45),130,630,9);
+  await sign(p1,"sig-member",235,385,275,29);
+  await sign(p1,"sig-sepa",235,108,275,29);
 
-  // Page 2: privacy signature and optional media consent, clearly separated.
+  // Page 2: privacy consent signature; optional media consent remains separately marked.
   text(p2,today,65,418,8);
   text(p2,`Foto-/Medieneinwilligung: ${data.mediaConsent ? "JA" : "NEIN"}`,65,386,9,bold);
   await sign(p2,"sig-privacy",235,389,275,29);
   if (minor) {
-    text(p2,fitText(data.surname,35),100,509,9);
-    text(p2,fitText(data.firstname,35),340,509,9);
-    text(p2,dateDE(data.birthdate),130,535,9);
+    text(p2,fitText(data.surname,35),108,482,9);
+    text(p2,fitText(data.firstname,35),374,482,9);
+    text(p2,dateDE(data.birthdate),130,508,9);
     text(p2,today,65,694,8);
     text(p2,`${fitText(data.guardianSurname,30)}, ${fitText(data.guardianFirstname,30)}`,235,680,8);
-    await sign(p2,"sig-guardian",235,711,275,27);
+    await sign(p2,"sig-guardian",235,116,275,27);
   }
   return await pdf.save();
 }
@@ -134,6 +136,7 @@ form.addEventListener("submit", async e => {
     if(latestPdfUrl)URL.revokeObjectURL(latestPdfUrl);
     latestPdfUrl=URL.createObjectURL(new Blob([latestPdfBytes],{type:"application/pdf"}));
     $("member-signing").classList.remove("hidden");
+    requestAnimationFrame(() => pads.forEach(p => p.resize()));
     setMessage("member-message","PDF erstellt. Bitte unterschreibe jetzt alle angezeigten Felder.");
     $("member-signing").scrollIntoView({behavior:"smooth",block:"start"});
   } catch(err){setMessage("member-message",err.message||"PDF konnte nicht erstellt werden.",true);}
