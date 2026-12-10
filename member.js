@@ -87,37 +87,35 @@ async function createPdf(data) {
     const img=await pdf.embedPng(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)));
     page.drawImage(img,{x,y:page.getHeight()-y-h,width:w,height:h});
   };
-  // Coordinates are measured against the supplied A4 template (595 x 842 pt).
-  // Text is placed AFTER the printed field labels, never over them.
-  text(p1,today,284,216,8); // Eintritt ab: date area
-  text(p1,fitText(data.surname,35),108,193,9);
-  text(p1,fitText(data.firstname,35),374,193,9);
-  text(p1,fitText(data.street,65),125,219,9);
-  text(p1,`${fitText(data.zip,8)} ${fitText(data.city,35)}`,112,245,9);
-  text(p1,fitText(data.phone,24),104,271,9);
-  text(p1,fitText(data.mobile,24),374,271,9);
-  text(p1,fitText(data.email,55),105,297,9);
-  text(p1,dateDE(data.birthdate),130,323,9);
-  // Main membership signature and SEPA signature align with the printed signature rules.
-  text(p1,today,65,451,8);
-  text(p1,today,65,728,8);
-  text(p1,fitText(data.iban.toUpperCase().replace(/\s/g,""),34),105,578,9);
-  text(p1,fitText(data.bic.toUpperCase(),20),85,604,9);
-  text(p1,fitText(data.bank,45),130,630,9);
-  await sign(p1,"sig-member",235,385,275,29);
-  await sign(p1,"sig-sepa",235,108,275,29);
+  // Coordinates are in PDF points measured from the top-left of the original A4 page.
+  text(p1,today,284,153,8); // Eintritt ab
+  text(p1,fitText(data.surname,35),100,187,9);
+  text(p1,fitText(data.firstname,35),390,187,9);
+  text(p1,fitText(data.street,65),165,213,9);
+  text(p1,`${fitText(data.zip,8)} ${fitText(data.city,35)}`,135,239,9);
+  text(p1,fitText(data.phone,24),105,265,9);
+  text(p1,fitText(data.mobile,24),375,265,9);
+  text(p1,fitText(data.email,55),95,291,9);
+  text(p1,dateDE(data.birthdate),135,317,9);
+  text(p1,today,65,440,8);
+  text(p1,today,65,717,8);
+  text(p1,fitText(data.iban.toUpperCase().replace(/\s/g,""),34),100,581,9);
+  text(p1,fitText(data.bic.toUpperCase(),20),85,607,9);
+  text(p1,fitText(data.bank,45),130,633,9);
+  await sign(p1,"sig-member",235,425,275,26);
+  await sign(p1,"sig-sepa",235,702,275,26);
 
-  // Page 2: privacy consent signature; optional media consent remains separately marked.
-  text(p2,today,65,418,8);
-  text(p2,`Foto-/Medieneinwilligung: ${data.mediaConsent ? "JA" : "NEIN"}`,65,386,9,bold);
-  await sign(p2,"sig-privacy",235,389,275,29);
+  // Page 2: privacy signature and optional media consent, plus guardian section for minors.
+  text(p2,today,65,417,8);
+  text(p2,`Foto-/Medieneinwilligung: ${data.mediaConsent ? "JA" : "NEIN"}`,65,385,9,bold);
+  await sign(p2,"sig-privacy",235,402,275,25);
   if (minor) {
-    text(p2,fitText(data.surname,35),108,482,9);
-    text(p2,fitText(data.firstname,35),374,482,9);
-    text(p2,dateDE(data.birthdate),130,508,9);
+    text(p2,fitText(data.surname,35),100,509,9);
+    text(p2,fitText(data.firstname,35),390,509,9);
+    text(p2,dateDE(data.birthdate),135,535,9);
     text(p2,today,65,694,8);
-    text(p2,`${fitText(data.guardianSurname,30)}, ${fitText(data.guardianFirstname,30)}`,235,680,8);
-    await sign(p2,"sig-guardian",235,116,275,27);
+    text(p2,`${fitText(data.guardianSurname,30)}, ${fitText(data.guardianFirstname,30)}`,235,694,8);
+    await sign(p2,"sig-guardian",235,728,275,24);
   }
   return await pdf.save();
 }
