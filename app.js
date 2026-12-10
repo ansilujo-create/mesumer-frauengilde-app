@@ -98,8 +98,37 @@ async function loadPublicContent(){
   if(events.error){ $("calendar-grid").innerHTML=errorCard(events.error.message); $("events-list").innerHTML=errorCard(events.error.message); }
   else { renderCalendar(); }
   $("news-list").innerHTML=news.error?errorCard(news.error.message):(news.data.length?news.data.map(n=>`<article class="content-card"><h3>${esc(n.title)}</h3><p>${esc(n.content||"")}</p><p>${esc(new Date(n.created_at).toLocaleDateString("de-DE"))}</p></article>`).join(""):'<div class="empty-state">Noch keine Neuigkeiten veröffentlicht.</div>');
-  $("gallery-list").innerHTML=gallery.error?errorCard(gallery.error.message):(gallery.data.length?gallery.data.map(g=>{const {data}=supabase.storage.from("galerie").getPublicUrl(g.image_path);return `<article class="gallery-card"><img loading="lazy" src="${esc(data.publicUrl)}" alt="${esc(g.title||"Galeriebild")}"><div><strong>${esc(g.title||"Aus der Galerie")}</strong>${g.description?`<p>${esc(g.description)}</p>`:""}</div></article>`}).join(""):'<div class="empty-state">Noch keine Bilder in der Galerie.</div>');
+  if(gallery.error) $("gallery-list").innerHTML=errorCard(gallery.error.message);
+  else renderGallery(gallery.data||[]);
 }
+
+let galleryItems=[], galleryFiltered=[], galleryIndex=0;
+function renderGallery(items, selected="Alle"){
+  galleryItems=items.map(g=>({...g,album_name:(g.album_name||"Allgemein").trim()||"Allgemein",publicUrl:supabase.storage.from("galerie").getPublicUrl(g.image_path).data.publicUrl}));
+  const albums=["Alle",...new Set(galleryItems.map(g=>g.album_name))];
+  const chosen=albums.includes(selected)?selected:"Alle";
+  galleryFiltered=chosen==="Alle"?galleryItems:galleryItems.filter(g=>g.album_name===chosen);
+  $("gallery-list").innerHTML=galleryItems.length?`
+  <div class="gallery-albums">${albums.map(a=>`<button type="button" class="album-chip ${a===chosen?"active":""}" data-gallery-album="${esc(a)}">${esc(a)} <span>${a==="Alle"?galleryItems.length:galleryItems.filter(g=>g.album_name===a).length}</span></button>`).join("")}</div>
+  <div class="gallery-grid">${galleryFiltered.map((g,i)=>`<button type="button" class="gallery-card" data-gallery-open="${i}"><img loading="lazy" src="${esc(g.publicUrl)}" alt="${esc(g.title||"Galeriebild")}"><span class="gallery-card-caption"><strong>${esc(g.title||"Aus der Galerie")}</strong><small>${esc(g.album_name)}</small>${g.description?`<small>${esc(g.description)}</small>`:""}</span></button>`).join("")}</div>`:'<div class="empty-state">Noch keine Bilder in der Galerie.</div>';
+}
+function openGalleryImage(index){
+  galleryIndex=index;const item=galleryFiltered[index];if(!item)return;
+  $("gallery-lightbox-image").src=item.publicUrl;$("gallery-lightbox-image").alt=item.title||"Galeriebild";
+  $("gallery-lightbox-caption").textContent=[item.title,item.description,item.album_name].filter(Boolean).join(" · ");
+  if(!$("gallery-lightbox").open)$("gallery-lightbox").showModal();
+}
+function moveGalleryImage(delta){if(!galleryFiltered.length)return;galleryIndex=(galleryIndex+delta+galleryFiltered.length)%galleryFiltered.length;openGalleryImage(galleryIndex);}
+$("gallery-list").addEventListener("click",e=>{
+  const chip=e.target.closest("[data-gallery-album]");
+  if(chip){renderGallery(galleryItems,chip.dataset.galleryAlbum);return;}
+  const image=e.target.closest("[data-gallery-open]");if(image)openGalleryImage(Number(image.dataset.galleryOpen));
+});
+$("gallery-lightbox-close").addEventListener("click",()=>$("gallery-lightbox").close());
+$("gallery-lightbox-prev").addEventListener("click",()=>moveGalleryImage(-1));
+$("gallery-lightbox-next").addEventListener("click",()=>moveGalleryImage(1));
+$("gallery-lightbox").addEventListener("click",e=>{if(e.target===$("gallery-lightbox"))$("gallery-lightbox").close();});
+
 function errorCard(msg){return `<div class="empty-state">Inhalte konnten nicht geladen werden. Bitte später erneut versuchen.<br><small>${esc(msg)}</small></div>`;}
 
 $("admin-open").addEventListener("click", async()=>{dialog.showModal(); if(supabase){const {data:{session}}=await supabase.auth.getSession(); if(session) showAdmin(session.user);}});
@@ -181,6 +210,12 @@ async function editManagedItem(kind,id){
   const title=prompt("Titel:",item.title||"");
   if(title===null)return;
   const updates={title:title.trim()};
+  if(kind==="gallery"){
+    const album=prompt("Album:",item.album_name||"Allgemein");if(album===null)return;
+    updates.album_name=album.trim()||"Allgemein";
+    const description=prompt("Beschreibung:",item.description||"");if(description===null)return;
+    updates.description=description.trim()||null;
+  }
   if(kind==="event"){
     const location=prompt("Ort:",item.location||"");
     if(location===null)return;
@@ -249,7 +284,7 @@ $("photo-form").addEventListener("submit",async e=>{
   const path=`${crypto.randomUUID()}.${ext}`;
   const upload=await supabase.storage.from("galerie").upload(path,file,{upsert:false,contentType:file.type});
   if(upload.error){setMessage("admin-message",upload.error.message,true);return;}
-  const {error}=await supabase.from("gallery").insert({title:fd.get("title")||null,description:fd.get("description")||null,image_path:path,published:fd.get("published")==="on"});
+  const {error}=await supabase.from("gallery").insert({title:fd.get("title")||null,description:fd.get("description")||null,album_name:(fd.get("album_name")||"Allgemein").trim()||"Allgemein",image_path:path,published:fd.get("published")==="on"});
   if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Foto hochgeladen.");loadPublicContent();
 });
 

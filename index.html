@@ -168,6 +168,7 @@
       </form>
       <form id="photo-form" class="admin-form hidden">
         <h3>Galeriebild hochladen</h3>
+        <label>Album<input name="album_name" maxlength="80" placeholder="z. B. Schützenfest 2026" value="Allgemein"></label>
         <label>Bildtitel<input name="title" maxlength="120"></label>
         <label>Beschreibung<textarea name="description" rows="2"></textarea></label>
         <label>Foto<input name="photo" type="file" accept="image/*" required></label>
@@ -183,6 +184,13 @@
       </section>
       <p id="admin-message" class="message" role="status"></p>
     </div>
+  </dialog>
+
+  <dialog id="gallery-lightbox" class="gallery-lightbox" aria-label="Bildansicht">
+    <button type="button" class="lightbox-close" id="gallery-lightbox-close" aria-label="Schließen">×</button>
+    <button type="button" class="lightbox-prev" id="gallery-lightbox-prev" aria-label="Vorheriges Bild">‹</button>
+    <figure><img id="gallery-lightbox-image" alt=""><figcaption id="gallery-lightbox-caption"></figcaption></figure>
+    <button type="button" class="lightbox-next" id="gallery-lightbox-next" aria-label="Nächstes Bild">›</button>
   </dialog>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./member.js"></script>

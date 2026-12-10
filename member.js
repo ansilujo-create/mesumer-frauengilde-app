@@ -3,7 +3,7 @@ import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
 const SUPABASE_URL = "https://bhfwgrmnvmvhsmwgtqkh.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_02TTikPLC5ZfvFrImX3Uow_zpH-9piy";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_02TTikPLC5ZfvFrX3Uow_zpH-9piy";
 const TEMPLATE_URL = "./mitgliedsantrag-original.pdf";
 const $ = (id) => document.getElementById(id);
 const form = $("member-form");
