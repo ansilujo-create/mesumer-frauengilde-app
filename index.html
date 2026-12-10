@@ -101,7 +101,10 @@
             <div class="signature-card"><strong>3. Datenschutzhinweise – Unterschrift</strong><canvas class="signature-pad" id="sig-privacy" aria-label="Unterschrift Datenschutzhinweise"></canvas><button type="button" class="text-button clear-signature" data-clear-signature="sig-privacy">Unterschrift löschen</button></div>
             <div id="guardian-signature-card" class="signature-card hidden"><strong>4. Gesetzliche Vertretung – Unterschrift</strong><canvas class="signature-pad" id="sig-guardian" aria-label="Unterschrift gesetzliche Vertretung"></canvas><button type="button" class="text-button clear-signature" data-clear-signature="sig-guardian">Unterschrift löschen</button></div>
             <button class="button button-outline full" type="button" id="member-preview">PDF-Vorschau anzeigen</button>
-            <iframe id="member-pdf-preview" class="member-pdf-preview hidden" title="Vorschau des Mitgliedsantrags"></iframe>
+            <div id="member-pdf-preview" class="member-pdf-preview hidden" aria-label="Vorschau des Mitgliedsantrags">
+              <div class="pdf-preview-toolbar"><span id="pdf-page-count">PDF-Vorschau</span><a id="member-pdf-open" target="_blank" rel="noopener">PDF separat öffnen</a></div>
+              <div id="pdf-pages" class="pdf-pages"></div>
+            </div>
             <button class="button button-gold full" type="button" id="member-send">Unterschriebenen Antrag sicher per E-Mail senden</button>
             <p id="member-send-message" class="message" role="status"></p>
             <p class="hint">Der Antrag wird nicht öffentlich in der App gespeichert. Zum Versand wird die PDF an den E-Mail-Dienst der Gilde übermittelt.</p>

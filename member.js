@@ -1,4 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm";
+import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
 const SUPABASE_URL = "https://bhfwgrmnvmvhsmwgtqkh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_02TTikPLC5ZfvFrX3Uow_zpH-9piy";
@@ -147,7 +149,30 @@ $("member-preview").addEventListener("click",async()=>{
     const bytes=await createPdf(formData);
     if(latestPdfUrl)URL.revokeObjectURL(latestPdfUrl);
     latestPdfBytes=bytes; latestPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-    const frame=$("member-pdf-preview"); frame.src=latestPdfUrl; frame.classList.remove("hidden");
+    const preview=$("member-pdf-preview");
+    const pages=$("pdf-pages");
+    pages.replaceChildren();
+    preview.classList.remove("hidden");
+    $("member-pdf-open").href=latestPdfUrl;
+    const loadingTask=pdfjsLib.getDocument({data:new Uint8Array(latestPdfBytes)});
+    const pdfDoc=await loadingTask.promise;
+    $("pdf-page-count").textContent=`${pdfDoc.numPages} Seiten – nach unten scrollen`;
+    const availableWidth=Math.max(280,pages.clientWidth-16);
+    for(let pageNumber=1;pageNumber<=pdfDoc.numPages;pageNumber++){
+      const page=await pdfDoc.getPage(pageNumber);
+      const base=page.getViewport({scale:1});
+      const scale=Math.min(1.35,availableWidth/base.width);
+      const viewport=page.getViewport({scale});
+      const canvas=document.createElement("canvas");
+      canvas.className="pdf-preview-page";
+      const outputScale=Math.min(window.devicePixelRatio||1,2);
+      canvas.width=Math.floor(viewport.width*outputScale);
+      canvas.height=Math.floor(viewport.height*outputScale);
+      canvas.style.width=`${Math.floor(viewport.width)}px`;
+      canvas.style.height=`${Math.floor(viewport.height)}px`;
+      pages.appendChild(canvas);
+      await page.render({canvasContext:canvas.getContext("2d"),viewport,transform:outputScale!==1?[outputScale,0,0,outputScale,0,0]:null}).promise;
+    }
   }catch(err){setMessage("member-send-message",err.message,true);}
 });
 
