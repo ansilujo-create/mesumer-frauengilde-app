@@ -233,10 +233,21 @@ function renderGalleryManager(result){
 }
 let galleryDrag=null;
 document.addEventListener('dragstart',e=>{
-  const album=e.target.closest('[data-sort-album]');const photo=e.target.closest('[data-sort-photo]');
-  if(album){galleryDrag={type:'album',name:album.dataset.sortAlbum};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',album.dataset.sortAlbum);}
-  else if(photo){galleryDrag={type:'photo',id:photo.dataset.sortPhoto,album:photo.dataset.photoAlbum};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',photo.dataset.sortPhoto);}
+  // Foto-Elemente liegen innerhalb eines Album-Elements. Deshalb zuerst
+  // das Foto erkennen, sonst wird ein Bild versehentlich als Album gezogen.
+  const photo=e.target.closest('[data-sort-photo]');
+  const album=e.target.closest('[data-sort-album]');
+  if(photo){
+    galleryDrag={type:'photo',id:photo.dataset.sortPhoto,album:photo.dataset.photoAlbum};
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain',photo.dataset.sortPhoto);
+  }else if(album){
+    galleryDrag={type:'album',name:album.dataset.sortAlbum};
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain',album.dataset.sortAlbum);
+  }
 });
+document.addEventListener('dragend',()=>{galleryDrag=null;});
 document.addEventListener('dragover',e=>{if(galleryDrag && e.target.closest(galleryDrag.type==='album'?'[data-sort-album]':'[data-sort-photo]'))e.preventDefault();});
 document.addEventListener('drop',async e=>{
   if(!galleryDrag)return;
