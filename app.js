@@ -91,7 +91,7 @@ async function loadPublicContent(){
   const [events,news,gallery,sponsors]=await Promise.all([
     supabase.from("events").select("*").eq("published",true).gte("starts_at",new Date(Date.now()-86400000).toISOString()).order("starts_at").limit(500),
     supabase.from("news").select("*").eq("published",true).order("created_at",{ascending:false}).limit(6),
-    supabase.from("gallery").select("*").eq("published",true).order("created_at",{ascending:false}).limit(12),
+    supabase.from("gallery").select("*").eq("published",true).order("album_sort_order",{ascending:true,nullsFirst:false}).order("sort_order",{ascending:true,nullsFirst:false}).order("created_at",{ascending:true}).limit(1000),
     supabase.from("sponsors").select("*").eq("published",true).order("created_at",{ascending:true})
   ]);
   publicEvents = !events.error && events.data ? events.data : [];
@@ -114,15 +114,29 @@ function renderSponsors(result){
   }).join(""):'<div class="empty-state">Unsere Sponsoren werden hier bald vorgestellt.</div>';
 }
 
-let galleryItems=[], galleryFiltered=[], galleryIndex=0;
-function renderGallery(items, selected="Alle"){
+let galleryItems=[], galleryFiltered=[], galleryIndex=0, selectedGalleryAlbum=null;
+function galleryAlbums(){
+  const map=new Map();
+  galleryItems.forEach(g=>{
+    if(!map.has(g.album_name)) map.set(g.album_name,{name:g.album_name,items:[],sort:Number.isFinite(Number(g.album_sort_order))?Number(g.album_sort_order):Number.MAX_SAFE_INTEGER});
+    const a=map.get(g.album_name);a.items.push(g);
+    if(g.album_sort_order!==null && g.album_sort_order!==undefined) a.sort=Math.min(a.sort,Number(g.album_sort_order));
+  });
+  return [...map.values()].sort((a,b)=>a.sort-b.sort||a.name.localeCompare(b.name,'de'));
+}
+function renderGallery(items, selected=null){
   galleryItems=items.map(g=>({...g,album_name:(g.album_name||"Allgemein").trim()||"Allgemein",publicUrl:supabase.storage.from("galerie").getPublicUrl(g.image_path).data.publicUrl}));
-  const albums=["Alle",...new Set(galleryItems.map(g=>g.album_name))];
-  const chosen=albums.includes(selected)?selected:"Alle";
-  galleryFiltered=chosen==="Alle"?galleryItems:galleryItems.filter(g=>g.album_name===chosen);
-  $("gallery-list").innerHTML=galleryItems.length?`
-  <div class="gallery-albums">${albums.map(a=>`<button type="button" class="album-chip ${a===chosen?"active":""}" data-gallery-album="${esc(a)}">${esc(a)} <span>${a==="Alle"?galleryItems.length:galleryItems.filter(g=>g.album_name===a).length}</span></button>`).join("")}</div>
-  <div class="gallery-grid">${galleryFiltered.map((g,i)=>`<button type="button" class="gallery-card" data-gallery-open="${i}"><img loading="lazy" src="${esc(g.publicUrl)}" alt="${esc(g.title||"Galeriebild")}"><span class="gallery-card-caption"><strong>${esc(g.title||"Aus der Galerie")}</strong><small>${esc(g.album_name)}</small>${g.description?`<small>${esc(g.description)}</small>`:""}</span></button>`).join("")}</div>`:'<div class="empty-state">Noch keine Bilder in der Galerie.</div>';
+  selectedGalleryAlbum=selected;
+  const albums=galleryAlbums();
+  if(!albums.length){$("gallery-list").innerHTML='<div class="empty-state">Noch keine Alben in der Galerie.</div>';return;}
+  if(!selected || !albums.some(a=>a.name===selected)){
+    galleryFiltered=[];
+    $("gallery-list").innerHTML=`<div class="gallery-album-grid">${albums.map(a=>`<button type="button" class="gallery-album-card" data-gallery-open-album="${esc(a.name)}"><span class="gallery-album-icon" aria-hidden="true">▤</span><strong>${esc(a.name)}</strong><small>${a.items.length} ${a.items.length===1?'Bild':'Bilder'}</small></button>`).join('')}</div>`;
+    return;
+  }
+  const album=albums.find(a=>a.name===selected);
+  galleryFiltered=album.items;
+  $("gallery-list").innerHTML=`<div class="gallery-detail-head"><button type="button" class="button button-outline" data-gallery-back>← Alle Alben</button><div><h3>${esc(album.name)}</h3><p>${album.items.length} ${album.items.length===1?'Bild':'Bilder'}</p></div></div><div class="gallery-grid">${galleryFiltered.map((g,i)=>`<button type="button" class="gallery-card" data-gallery-open="${i}"><img loading="lazy" src="${esc(g.publicUrl)}" alt="${esc(g.title||'Galeriebild')}"><span class="gallery-card-caption"><strong>${esc(g.title||'Aus der Galerie')}</strong>${g.description?`<small>${esc(g.description)}</small>`:''}</span></button>`).join('')}</div>`;
 }
 function openGalleryImage(index){
   galleryIndex=index;const item=galleryFiltered[index];if(!item)return;
@@ -132,8 +146,10 @@ function openGalleryImage(index){
 }
 function moveGalleryImage(delta){if(!galleryFiltered.length)return;galleryIndex=(galleryIndex+delta+galleryFiltered.length)%galleryFiltered.length;openGalleryImage(galleryIndex);}
 $("gallery-list").addEventListener("click",e=>{
-  const chip=e.target.closest("[data-gallery-album]");
-  if(chip){renderGallery(galleryItems,chip.dataset.galleryAlbum);return;}
+  const back=e.target.closest("[data-gallery-back]");
+  if(back){renderGallery(galleryItems,null);return;}
+  const album=e.target.closest("[data-gallery-open-album]");
+  if(album){renderGallery(galleryItems,album.dataset.galleryOpenAlbum);return;}
   const image=e.target.closest("[data-gallery-open]");if(image)openGalleryImage(Number(image.dataset.galleryOpen));
 });
 $("gallery-lightbox-close").addEventListener("click",()=>$("gallery-lightbox").close());
@@ -203,9 +219,44 @@ async function loadAdminManager(){
   ]);
   renderManageList("manage-events", events, "event");
   renderManageList("manage-news", news, "news");
-  renderManageList("manage-gallery", gallery, "gallery");
+  renderGalleryManager(gallery);
   renderManageList("manage-sponsors", sponsors, "sponsor");
 }
+function renderGalleryManager(result){
+  const host=$("manage-gallery");
+  if(result.error){host.innerHTML=`<p class="message">${esc(result.error.message)}</p>`;return;}
+  const items=(result.data||[]).map(g=>({...g,album_name:(g.album_name||"Allgemein").trim()||"Allgemein"}));
+  if(!items.length){host.innerHTML='<p class="hint">Noch keine Galeriebilder vorhanden.</p>';return;}
+  const map=new Map();items.forEach(g=>{if(!map.has(g.album_name))map.set(g.album_name,[]);map.get(g.album_name).push(g);});
+  const albums=[...map.entries()].map(([name,photos])=>({name,photos,sort:Math.min(...photos.map(x=>x.album_sort_order==null?Number.MAX_SAFE_INTEGER:Number(x.album_sort_order)))})).sort((a,b)=>a.sort-b.sort||a.name.localeCompare(b.name,'de'));
+  host.innerHTML=`<p class="hint">Alben und Bilder per Ziehen und Ablegen sortieren. Die Reihenfolge wird automatisch gespeichert.</p><div class="gallery-admin-albums">${albums.map(a=>`<section class="gallery-admin-album" draggable="true" data-sort-album="${esc(a.name)}"><header><span class="drag-handle">⠿</span><strong>${esc(a.name)}</strong><small>${a.photos.length} Bilder</small></header><div class="gallery-admin-photos">${a.photos.sort((x,y)=>(x.sort_order??Number.MAX_SAFE_INTEGER)-(y.sort_order??Number.MAX_SAFE_INTEGER)||new Date(x.created_at)-new Date(y.created_at)).map(g=>`<article class="gallery-admin-photo" draggable="true" data-sort-photo="${esc(g.id)}" data-photo-album="${esc(a.name)}"><span class="drag-handle">⠿</span><img src="${esc(supabase.storage.from("galerie").getPublicUrl(g.image_path).data.publicUrl)}" alt=""><div><strong>${esc(g.title||'Ohne Titel')}</strong><small>${g.published?'Veröffentlicht':'Entwurf'}</small><div class="manage-actions"><button type="button" class="text-button" data-manage-edit="gallery" data-id="${esc(g.id)}">Bearbeiten</button><button type="button" class="text-button danger" data-manage-delete="gallery" data-id="${esc(g.id)}">Löschen</button></div></div></article>`).join('')}</div></section>`).join('')}</div>`;
+}
+let galleryDrag=null;
+document.addEventListener('dragstart',e=>{
+  const album=e.target.closest('[data-sort-album]');const photo=e.target.closest('[data-sort-photo]');
+  if(album){galleryDrag={type:'album',name:album.dataset.sortAlbum};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',album.dataset.sortAlbum);}
+  else if(photo){galleryDrag={type:'photo',id:photo.dataset.sortPhoto,album:photo.dataset.photoAlbum};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',photo.dataset.sortPhoto);}
+});
+document.addEventListener('dragover',e=>{if(galleryDrag && e.target.closest(galleryDrag.type==='album'?'[data-sort-album]':'[data-sort-photo]'))e.preventDefault();});
+document.addEventListener('drop',async e=>{
+  if(!galleryDrag)return;
+  const target=galleryDrag.type==='album'?e.target.closest('[data-sort-album]'):e.target.closest('[data-sort-photo]');
+  if(!target){galleryDrag=null;return;}e.preventDefault();
+  const drag=galleryDrag;galleryDrag=null;
+  if(drag.type==='album'){
+    const names=[...document.querySelectorAll('#manage-gallery [data-sort-album]')].map(x=>x.dataset.sortAlbum);
+    const from=names.indexOf(drag.name),to=names.indexOf(target.dataset.sortAlbum);if(from<0||to<0||from===to)return;
+    names.splice(to,0,names.splice(from,1)[0]);
+    for(let i=0;i<names.length;i++){const {error}=await supabase.from('gallery').update({album_sort_order:i}).eq('album_name',names[i]);if(error){setMessage('admin-message',error.message,true);return;}}
+  }else{
+    if(drag.album!==target.dataset.photoAlbum||drag.id===target.dataset.sortPhoto)return;
+    const rows=[...document.querySelectorAll(`#manage-gallery [data-photo-album="${CSS.escape(drag.album)}"]`)];
+    const ids=rows.map(x=>x.dataset.sortPhoto),from=ids.indexOf(drag.id),to=ids.indexOf(target.dataset.sortPhoto);if(from<0||to<0)return;
+    ids.splice(to,0,ids.splice(from,1)[0]);
+    for(let i=0;i<ids.length;i++){const {error}=await supabase.from('gallery').update({sort_order:i}).eq('id',ids[i]);if(error){setMessage('admin-message',error.message,true);return;}}
+  }
+  setMessage('admin-message','Galerie-Reihenfolge gespeichert.');await Promise.all([loadAdminManager(),loadPublicContent()]);
+});
 function renderManageList(hostId, result, kind){
   const host=$(hostId);
   if(result.error){host.innerHTML=`<p class="message">${esc(result.error.message)}</p>`;return;}
@@ -308,8 +359,12 @@ $("photo-form").addEventListener("submit",async e=>{
   const path=`${crypto.randomUUID()}.${ext}`;
   const upload=await supabase.storage.from("galerie").upload(path,file,{upsert:false,contentType:file.type});
   if(upload.error){setMessage("admin-message",upload.error.message,true);return;}
-  const {error}=await supabase.from("gallery").insert({title:fd.get("title")||null,description:fd.get("description")||null,album_name:(fd.get("album_name")||"Allgemein").trim()||"Allgemein",image_path:path,published:fd.get("published")==="on"});
-  if(error){setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Foto hochgeladen.");loadPublicContent();
+  const albumName=(fd.get("album_name")||"Allgemein").trim()||"Allgemein";
+  const {data:existing,error:readError}=await supabase.from("gallery").select("sort_order,album_sort_order").eq("album_name",albumName).order("sort_order",{ascending:false}).limit(1);
+  if(readError){await supabase.storage.from("galerie").remove([path]);setMessage("admin-message",readError.message,true);return;}
+  const nextSort=(existing?.[0]?.sort_order??-1)+1;
+  const {error}=await supabase.from("gallery").insert({title:fd.get("title")||null,description:fd.get("description")||null,album_name:albumName,image_path:path,published:fd.get("published")==="on",sort_order:nextSort,album_sort_order:existing?.[0]?.album_sort_order??null});
+  if(error){await supabase.storage.from("galerie").remove([path]);setMessage("admin-message",error.message,true);return;}f.reset();setMessage("admin-message","Foto hochgeladen.");await Promise.all([loadAdminManager(),loadPublicContent()]);
 });
 
 $("sponsor-form").addEventListener("submit",async e=>{
