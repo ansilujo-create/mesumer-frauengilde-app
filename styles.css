@@ -111,3 +111,11 @@
 .drag-handle{cursor:grab;color:var(--gold2);font-size:21px;touch-action:none}.gallery-admin-album[draggable=true],.gallery-admin-photo[draggable=true]{cursor:grab}
 .gallery-admin-album.dragging,.gallery-admin-photo.dragging{opacity:.45}
 @media(max-width:420px){.gallery-detail-head{align-items:flex-start;flex-direction:column}.gallery-album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Bedienbare Sortierung auf Touch-Geräten und per Tastatur */
+.gallery-order-controls{display:flex;align-items:center;gap:5px;flex:none}
+.gallery-order-button{width:34px;height:34px;display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:#18372a;color:var(--gold2);font-size:19px;font-weight:800;touch-action:manipulation;cursor:pointer}
+.gallery-order-button:disabled{opacity:.45;cursor:wait}
+.gallery-admin-photo .manage-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gallery-admin-photo>div{flex:1}
+@media(max-width:600px){.gallery-admin-album>header{flex-wrap:wrap}.gallery-admin-album>header strong{min-width:40%}.gallery-admin-photo{align-items:flex-start}.gallery-admin-photo .gallery-order-controls{margin-left:auto}.gallery-order-button{width:40px;height:40px;font-size:21px}}

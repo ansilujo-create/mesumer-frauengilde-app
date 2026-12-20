@@ -229,7 +229,7 @@ function renderGalleryManager(result){
   if(!items.length){host.innerHTML='<p class="hint">Noch keine Galeriebilder vorhanden.</p>';return;}
   const map=new Map();items.forEach(g=>{if(!map.has(g.album_name))map.set(g.album_name,[]);map.get(g.album_name).push(g);});
   const albums=[...map.entries()].map(([name,photos])=>({name,photos,sort:Math.min(...photos.map(x=>x.album_sort_order==null?Number.MAX_SAFE_INTEGER:Number(x.album_sort_order)))})).sort((a,b)=>a.sort-b.sort||a.name.localeCompare(b.name,'de'));
-  host.innerHTML=`<p class="hint">Alben und Bilder per Ziehen und Ablegen sortieren. Die Reihenfolge wird automatisch gespeichert.</p><div class="gallery-admin-albums">${albums.map(a=>`<section class="gallery-admin-album" draggable="true" data-sort-album="${esc(a.name)}"><header><span class="drag-handle">⠿</span><strong>${esc(a.name)}</strong><small>${a.photos.length} Bilder</small></header><div class="gallery-admin-photos">${a.photos.sort((x,y)=>(x.sort_order??Number.MAX_SAFE_INTEGER)-(y.sort_order??Number.MAX_SAFE_INTEGER)||new Date(x.created_at)-new Date(y.created_at)).map(g=>`<article class="gallery-admin-photo" draggable="true" data-sort-photo="${esc(g.id)}" data-photo-album="${esc(a.name)}"><span class="drag-handle">⠿</span><img src="${esc(supabase.storage.from("galerie").getPublicUrl(g.image_path).data.publicUrl)}" alt=""><div><strong>${esc(g.title||'Ohne Titel')}</strong><small>${g.published?'Veröffentlicht':'Entwurf'}</small><div class="manage-actions"><button type="button" class="text-button" data-manage-edit="gallery" data-id="${esc(g.id)}">Bearbeiten</button><button type="button" class="text-button danger" data-manage-delete="gallery" data-id="${esc(g.id)}">Löschen</button></div></div></article>`).join('')}</div></section>`).join('')}</div>`;
+  host.innerHTML=`<p class="hint">Alben und Bilder per Ziehen und Ablegen sortieren. Die Reihenfolge wird automatisch gespeichert.</p><div class="gallery-admin-albums">${albums.map(a=>`<section class="gallery-admin-album" draggable="true" data-sort-album="${esc(a.name)}"><header><span class="drag-handle" aria-hidden="true">⠿</span><strong>${esc(a.name)}</strong><small>${a.photos.length} Bilder</small><div class="gallery-order-controls"><button type="button" class="gallery-order-button" data-gallery-move="album-up" data-album="${esc(a.name)}" aria-label="Album nach oben">↑</button><button type="button" class="gallery-order-button" data-gallery-move="album-down" data-album="${esc(a.name)}" aria-label="Album nach unten">↓</button></div></header><div class="gallery-admin-photos">${a.photos.sort((x,y)=>(x.sort_order??Number.MAX_SAFE_INTEGER)-(y.sort_order??Number.MAX_SAFE_INTEGER)||new Date(x.created_at)-new Date(y.created_at)).map(g=>`<article class="gallery-admin-photo" draggable="true" data-sort-photo="${esc(g.id)}" data-photo-album="${esc(a.name)}"><span class="drag-handle" aria-hidden="true">⠿</span><img src="${esc(supabase.storage.from("galerie").getPublicUrl(g.image_path).data.publicUrl)}" alt=""><div><strong>${esc(g.title||'Ohne Titel')}</strong><small>${g.published?'Veröffentlicht':'Entwurf'}</small><div class="manage-actions"><div class="gallery-order-controls"><button type="button" class="gallery-order-button" data-gallery-move="photo-up" data-id="${esc(g.id)}" data-album="${esc(a.name)}" aria-label="Bild nach oben">↑</button><button type="button" class="gallery-order-button" data-gallery-move="photo-down" data-id="${esc(g.id)}" data-album="${esc(a.name)}" aria-label="Bild nach unten">↓</button></div><button type="button" class="text-button" data-manage-edit="gallery" data-id="${esc(g.id)}">Bearbeiten</button><button type="button" class="text-button danger" data-manage-delete="gallery" data-id="${esc(g.id)}">Löschen</button></div></div></article>`).join('')}</div></section>`).join('')}</div>`;
 }
 let galleryDrag=null;
 document.addEventListener('dragstart',e=>{
@@ -345,9 +345,33 @@ async function deleteManagedItem(kind,id){
   setMessage("admin-message","Eintrag gelöscht.");
   await Promise.all([loadAdminManager(),loadPublicContent()]);
 }
+async function moveGalleryByButton(button){
+  const action=button.dataset.galleryMove, albumName=button.dataset.album;
+  button.disabled=true;
+  try{
+    if(action.startsWith("album-")){
+      const cards=[...document.querySelectorAll("#manage-gallery [data-sort-album]")];
+      const names=cards.map(card=>card.dataset.sortAlbum), from=names.indexOf(albumName), to=from+(action==="album-up"?-1:1);
+      if(from<0||to<0||to>=names.length)return;
+      names.splice(to,0,names.splice(from,1)[0]);
+      for(let i=0;i<names.length;i++){const {error}=await supabase.from("gallery").update({album_sort_order:i}).eq("album_name",names[i]);if(error)throw error;}
+    }else{
+      const rows=[...document.querySelectorAll(`#manage-gallery [data-photo-album="${CSS.escape(albumName)}"]`)];
+      const ids=rows.map(row=>row.dataset.sortPhoto), from=ids.indexOf(button.dataset.id), to=from+(action==="photo-up"?-1:1);
+      if(from<0||to<0||to>=ids.length)return;
+      ids.splice(to,0,ids.splice(from,1)[0]);
+      for(let i=0;i<ids.length;i++){const {error}=await supabase.from("gallery").update({sort_order:i}).eq("id",ids[i]);if(error)throw error;}
+    }
+    setMessage("admin-message","Galerie-Reihenfolge gespeichert.");
+    await Promise.all([loadAdminManager(),loadPublicContent()]);
+  }catch(error){setMessage("admin-message",error.message||"Sortierung konnte nicht gespeichert werden.",true);}
+  finally{button.disabled=false;}
+}
 document.getElementById("admin-panel").addEventListener("click",event=>{
+  const move=event.target.closest("[data-gallery-move]");
   const edit=event.target.closest("[data-manage-edit]");
   const del=event.target.closest("[data-manage-delete]");
+  if(move) moveGalleryByButton(move);
   if(edit) editManagedItem(edit.dataset.manageEdit,edit.dataset.id);
   if(del) deleteManagedItem(del.dataset.manageDelete,del.dataset.id);
 });
